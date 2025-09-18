@@ -1,8 +1,46 @@
-﻿namespace BlogEngine.Core.Web.Controls
+namespace BlogEngine.Core.Web.Controls
 {
-    using System;
-    using System.Linq;
-    using System.Web;
+using System;
+using System.Linq;
+using System.Collections.Generic;
+
+    // Define SiteMapNode class since System.Web is not available in .NET Core
+    public class SiteMapNode
+    {
+        private readonly string key;
+        private readonly string url;
+        private readonly string title;
+        private readonly string description;
+        private readonly SiteMapProvider provider;
+
+        public SiteMapNode(SiteMapProvider provider, string key, string url, string title, string description = null)
+        {
+            this.provider = provider;
+            this.key = key;
+            this.url = url;
+            this.title = title;
+            this.description = description;
+        }
+
+        public string Key => key;
+        public string Url => url;
+        public string Title => title;
+        public string Description => description;
+    }
+
+    // Define SiteMapNodeCollection class since System.Web is not available in .NET Core
+    public class SiteMapNodeCollection : List<SiteMapNode>
+    {
+    }
+
+    // Define SiteMapProvider class since System.Web is not available in .NET Core
+    public abstract class SiteMapProvider
+    {
+        public abstract SiteMapNode FindSiteMapNode(string rawUrl);
+        public abstract SiteMapNodeCollection GetChildNodes(SiteMapNode node);
+        public abstract SiteMapNode GetParentNode(SiteMapNode node);
+        protected abstract SiteMapNode GetRootNodeCore();
+    }
 
     /// <summary>
     /// A site map provider for the Pages in BlogEngine.

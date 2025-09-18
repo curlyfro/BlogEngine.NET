@@ -1,6 +1,8 @@
-﻿using BlogEngine.Core.Data.Contracts;
+using BlogEngine.Core.Data.Contracts;
 using BlogEngine.Core.Data.Models;
 using System.Linq;
+using Microsoft.AspNetCore.Hosting;
+using System.IO;
 
 namespace BlogEngine.Core.Data
 {
@@ -9,6 +11,15 @@ namespace BlogEngine.Core.Data
     /// </summary>
     public class StatsRepository : IStatsRepository
     {
+        private readonly IWebHostEnvironment _hostingEnvironment;
+
+        /// <summary>
+        /// Constructor
+        /// </summary>
+        public StatsRepository(IWebHostEnvironment hostingEnvironment)
+        {
+            _hostingEnvironment = hostingEnvironment;
+        }
         /// <summary>
         /// Get stats info
         /// </summary>
@@ -30,7 +41,7 @@ namespace BlogEngine.Core.Data
 
             stats.PublishedPagesCount = Page.Pages.Count(p => p.IsPublished == true && p.IsDeleted == false);
             stats.DraftPagesCount = Page.Pages.Count(p => p.IsPublished == false && p.IsDeleted == false);
-            
+
             CountComments(stats);
 
             stats.CategoriesCount = Category.Categories.Count;
@@ -47,7 +58,7 @@ namespace BlogEngine.Core.Data
                 throw new System.UnauthorizedAccessException();
 
             var filename = System.IO.Path.Combine(Blog.CurrentInstance.StorageLocation, "newsletter.xml");
-            filename = System.Web.Hosting.HostingEnvironment.MapPath(filename);
+            filename = Path.Combine(_hostingEnvironment.ContentRootPath, filename.TrimStart('~', '/'));
 
             if (System.IO.File.Exists(filename))
             {

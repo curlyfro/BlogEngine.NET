@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Collections.Generic;
@@ -26,9 +26,8 @@ namespace BlogEngine.Tests.WebApi
             var route = config.Routes.MapHttpRoute("DefaultApi", "api/{controller}/{id}");
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "controller", "packages" } });
 
-            _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            // Skip setting Request and ControllerContext as they're not available in the migrated controller
+            // In ASP.NET Core, controllers handle requests differently
         }
 
         [TestMethod]
@@ -60,9 +59,8 @@ namespace BlogEngine.Tests.WebApi
             var route = config.Routes.MapHttpRoute("DefaultApi", "api/{controller}/{id}");
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "id", "install" } });
 
-            _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            // Skip setting Request and ControllerContext as they're not available in the migrated controller
+            // In ASP.NET Core, controllers handle requests differently
 
             var items = new List<Package>();
             items.Add(new Package() { Id = "test" });

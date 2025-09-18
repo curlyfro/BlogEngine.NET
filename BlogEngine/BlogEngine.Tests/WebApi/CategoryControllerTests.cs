@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Web.Http;
 using System.Web.Http.Controllers;
 using System.Web.Http.Hosting;
@@ -30,8 +31,10 @@ namespace BlogEngine.Tests.WebApi
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "controller", "categories" } });
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            // Use reflection to set the Request property
+            var requestProperty = typeof(ApiController).GetProperty("Request", BindingFlags.Public | BindingFlags.Instance);
+            requestProperty.SetValue(_ctrl, request);
+            request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
         }
 
         [TestMethod]
@@ -87,8 +90,10 @@ namespace BlogEngine.Tests.WebApi
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "id", "delete" } });
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            // Use reflection to set the Request property
+            var requestProperty = typeof(ApiController).GetProperty("Request", BindingFlags.Public | BindingFlags.Instance);
+            requestProperty.SetValue(_ctrl, request);
+            request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
 
             var items = new List<CategoryItem>();
             items.Add(new CategoryItem()

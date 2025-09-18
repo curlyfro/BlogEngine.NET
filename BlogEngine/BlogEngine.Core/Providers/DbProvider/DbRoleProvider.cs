@@ -1,12 +1,30 @@
-﻿namespace BlogEngine.Core.Providers
+namespace BlogEngine.Core.Providers
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Collections.Specialized;
-    using System.Configuration;
-    using System.Configuration.Provider;
-    using System.Data;
-    using System.Web.Security;
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Configuration;
+using System.Configuration.Provider;
+using System.Data;
+
+    /// <summary>
+    /// Custom RoleProvider base class to replace System.Web.Security.RoleProvider
+    /// for compatibility with ASP.NET Core
+    /// </summary>
+    public abstract class RoleProvider : ProviderBase
+    {
+        public abstract string ApplicationName { get; set; }
+        public abstract void AddUsersToRoles(string[] usernames, string[] roleNames);
+        public abstract void CreateRole(string roleName);
+        public abstract bool DeleteRole(string roleName, bool throwOnPopulatedRole);
+        public abstract string[] FindUsersInRole(string roleName, string usernameToMatch);
+        public abstract string[] GetAllRoles();
+        public abstract string[] GetRolesForUser(string username);
+        public abstract string[] GetUsersInRole(string roleName);
+        public abstract bool IsUserInRole(string username, string roleName);
+        public abstract void RemoveUsersFromRoles(string[] usernames, string[] roleNames);
+        public abstract bool RoleExists(string roleName);
+    }
 
     /// <summary>
     /// Generic Db Role Provider
@@ -447,7 +465,7 @@
                         cmd.Parameters.Add(conn.CreateParameter(FormatParamName("blogid"), Blog.CurrentInstance.Id.ToString()));
                         parms.Add(conn.CreateParameter(FormatParamName("name"), username));
                         parms.Add(conn.CreateParameter(FormatParamName("role"), roleName));
-                        
+
                         using (var rdr = cmd.ExecuteReader())
                         {
                             roleFound = rdr.Read();
@@ -484,7 +502,7 @@
 
                             //parms.Add(conn.CreateParameter(FormatParamName("blogid"), Blog.CurrentInstance.Id.ToString()));
                             //parms.Add(conn.CreateParameter(FormatParamName("user"), user));
-                            
+
                             //int userId;
                             //try
                             //{

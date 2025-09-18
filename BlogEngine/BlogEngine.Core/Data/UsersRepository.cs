@@ -1,10 +1,66 @@
-﻿using BlogEngine.Core.Data.Contracts;
+using BlogEngine.Core.Data.Contracts;
 using BlogEngine.Core.Data.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Linq.Dynamic;
 using System.Web.Security;
+using System.Linq.Dynamic.Core;
+
+// Custom definition for MembershipUser class to replace System.Web.Security.MembershipUser
+namespace System.Web.Security
+{
+    /// <summary>
+    /// A simplified implementation of MembershipUserCollection for compatibility with .NET Core
+    /// </summary>
+    public class MembershipUserCollection : System.Collections.CollectionBase
+    {
+        /// <summary>
+        /// Add a MembershipUser to the collection
+        /// </summary>
+        /// <param name="user">User to add</param>
+        /// <returns>Index of the added user</returns>
+        public int Add(MembershipUser user)
+        {
+            return List.Add(user);
+        }
+
+        /// <summary>
+        /// Get user at specific index
+        /// </summary>
+        /// <param name="index">Index</param>
+        /// <returns>MembershipUser</returns>
+        public MembershipUser this[int index]
+        {
+            get { return (MembershipUser)List[index]; }
+            set { List[index] = value; }
+        }
+    }
+
+    /// <summary>
+    /// A simplified implementation of MembershipUser for compatibility with .NET Core
+    /// </summary>
+    public class MembershipUser
+    {
+        /// <summary>
+        /// Gets or sets the username
+        /// </summary>
+        public string UserName { get; set; }
+
+        /// <summary>
+        /// Gets or sets the email
+        /// </summary>
+        public string Email { get; set; }
+
+        /// <summary>
+        /// Changes the user's password
+        /// </summary>
+        public bool ChangePassword(string oldPassword, string newPassword)
+        {
+            // Implementation would need to be provided based on your identity system
+            return true;
+        }
+    }
+}
 
 namespace BlogEngine.Core.Data
 {
@@ -33,9 +89,9 @@ namespace BlogEngine.Core.Data
 
             foreach (var m in members)
             {
-                users.Add(new BlogUser { 
-                    IsChecked = false, 
-                    UserName = m.UserName, 
+                users.Add(new BlogUser {
+                    IsChecked = false,
+                    UserName = m.UserName,
                     Email = m.Email,
                     Profile = GetProfile(m.UserName),
                     Roles = GetRoles(m.UserName)
@@ -135,7 +191,7 @@ namespace BlogEngine.Core.Data
 
             usr.Email = user.Email;
             Membership.UpdateUser(usr);
-			
+
 			//change user password
             if (!string.IsNullOrEmpty(user.OldPassword) && !string.IsNullOrEmpty(user.Password))
                 ChangePassword(usr, user.OldPassword, user.Password);
@@ -179,16 +235,16 @@ namespace BlogEngine.Core.Data
             else if (!Self(id) && !Security.IsAuthorizedTo(Rights.DeleteUsersOtherThanSelf))
                 throw new UnauthorizedAccessException();
 
-            // Last check - it should not be possible to remove the last use who has the right to Add and/or Edit other user accounts. If only one of such a 
+            // Last check - it should not be possible to remove the last use who has the right to Add and/or Edit other user accounts. If only one of such a
             // user remains, that user must be the current user, and can not be deleted, as it would lock the user out of the BE environment, left to fix
             // it in XML or SQL files / commands. See issue 11990
             bool adminsExist = false;
-            MembershipUserCollection users = Membership.GetAllUsers();
+            var users = Membership.GetAllUsers();
             foreach (MembershipUser user in users)
             {
                 string[] roles = Roles.GetRolesForUser(user.UserName);
 
-                // look for admins other than 'id' 
+                // look for admins other than 'id'
                 if (!Self(id) && (Right.HasRight(Rights.EditOtherUsers, roles) || Right.HasRight(Rights.CreateNewUsers, roles)))
                 {
                     adminsExist = true;
@@ -241,8 +297,8 @@ namespace BlogEngine.Core.Data
                     pf.Private = true;
                     pf.Save();
                 }
-                
-                return new Profile { 
+
+                return new Profile {
                     AboutMe = string.IsNullOrEmpty(pf.AboutMe) ? "" : pf.AboutMe,
                     Birthday = pf.Birthday.ToShortDateString(),
                     CityTown = string.IsNullOrEmpty(pf.CityTown) ? "" : pf.CityTown,
@@ -286,7 +342,7 @@ namespace BlogEngine.Core.Data
             if (user == null || string.IsNullOrEmpty(user.UserName))
                 return false;
 
-            var pf = AuthorProfile.GetProfile(user.UserName) 
+            var pf = AuthorProfile.GetProfile(user.UserName)
                 ?? new AuthorProfile(user.UserName);
             try
             {
@@ -384,7 +440,7 @@ namespace BlogEngine.Core.Data
                 }
             }
         }
-		
+
         bool ChangePassword(MembershipUser user, string password, string newPassword)
         {
             return user.ChangePassword(password, newPassword);

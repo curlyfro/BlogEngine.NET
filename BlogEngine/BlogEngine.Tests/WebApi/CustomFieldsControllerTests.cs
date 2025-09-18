@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
@@ -10,6 +10,7 @@ using System.Web.Http;
 using System.Web.Http.Controllers;
 using System.Web.Http.Hosting;
 using System.Web.Http.Routing;
+using System.Reflection;
 
 namespace BlogEngine.Tests.WebApi
 {
@@ -28,9 +29,18 @@ namespace BlogEngine.Tests.WebApi
             var route = config.Routes.MapHttpRoute("DefaultApi", "api/{controller}/{id}");
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "controller", "customfields" } });
 
-            _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            var controllerContextProperty = _ctrl.GetType().GetProperty("ControllerContext");
+            if (controllerContextProperty != null)
+            {
+                controllerContextProperty.SetValue(_ctrl, new HttpControllerContext(config, routeData, request));
+            }
+
+            var requestProperty = _ctrl.GetType().GetProperty("Request");
+            if (requestProperty != null)
+            {
+                requestProperty.SetValue(_ctrl, request);
+                request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            }
         }
 
         [TestMethod]

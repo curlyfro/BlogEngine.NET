@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.API.MetaWeblog
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.API.MetaWeblog
 {
     using System;
     using System.Collections.Generic;
@@ -10,9 +14,8 @@
     /// <summary>
     /// HTTP Handler for MetaWeblog API
     /// </summary>
-    internal class MetaWeblogHandler : IHttpHandler
-    {
-        #region Properties
+    internal class MetaWeblogHandler     {
+RequestDelegate _next = null;        #region Properties
 
         /// <summary>
         ///     Gets a value indicating whether another request can use the <see cref = "T:System.Web.IHttpHandler"></see> instance.
@@ -26,19 +29,7 @@
                 return false;
             }
         }
-
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Process the HTTP Request.  Create XMLRPC request, find method call, process it and create response object and sent it back.
-        /// This is the heart of the MetaWeblog API
-        /// </summary>
-        /// <param name="context">An <see cref="T:System.Web.HttpContext"/> object that provides references to the intrinsic server objects (for example, Request, Response, Session, and Server) used to service HTTP requests.</param>
-        public void ProcessRequest(HttpContext context)
+public asyncTask Invoke(HttpContext context)
         {
             try
             {
@@ -956,7 +947,7 @@
 
             return false;
         }
-
+publicMetaWeblogHandler(RequestDelegatenext){}
         #endregion
     }
 }

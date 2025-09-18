@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Code Expression Editor
 // </summary>
@@ -6,13 +6,12 @@
 
 namespace BlogEngine.Core.Compilation.Design
 {
-    using System;
-    using System.Web.UI.Design;
+using System;
 
     /// <summary>
     /// Code Expression Editor
     /// </summary>
-    public class CodeExpressionEditor : ExpressionEditor
+    public class CodeExpressionEditor
     {
         #region Public Methods
 
@@ -34,7 +33,7 @@ namespace BlogEngine.Core.Compilation.Design
         /// <returns>
         /// The object referenced by the evaluated expression string, if the expression evaluation succeeded; otherwise, null.
         /// </returns>
-        public override object EvaluateExpression(
+        public virtual object EvaluateExpression(
             string expression, object parseTimeData, Type propertyType, IServiceProvider serviceProvider)
         {
             return string.Concat("[Code:", expression, "]");

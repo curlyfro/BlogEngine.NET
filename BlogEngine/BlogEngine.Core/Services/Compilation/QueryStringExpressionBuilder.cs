@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Query String Expression Builder
 // </summary>
@@ -6,8 +6,9 @@
 
 namespace BlogEngine.Core.Compilation
 {
-    using System.Web;
-    using System.Web.Compilation;
+using System.Web;
+    // System.Web.Compilation is not supported in .NET Core/.NET 8
+    // The necessary types are implemented elsewhere in the codebase
 
     /// <summary>
     /// Query String Expression Builder

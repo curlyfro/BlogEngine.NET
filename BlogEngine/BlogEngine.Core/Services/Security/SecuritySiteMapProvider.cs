@@ -1,29 +1,29 @@
-﻿namespace BlogEngine.Core
+namespace BlogEngine.Core
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Web;
+using System;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Http;
 
     /// <summary>
-    /// Implementation of the XmlSiteMapProvider that is Rights aware.
+    /// Implementation of a SiteMap provider that is Rights aware.
     /// </summary>
-    public class SecuritySiteMapProvider : XmlSiteMapProvider
+    public class SecuritySiteMapProvider
     {
         /// <summary>
         /// Returns whether the SiteMapNode is accessible to the current user.
         /// </summary>
-        public override bool IsAccessibleToUser(HttpContext context, SiteMapNode node)
+        public virtual bool IsAccessibleToUser(HttpContext context, object node)
         {
             // We are checking Rights, and other custom attributes here.
-            // Roles may also be part of the SiteMapNode.  Let the base class
-            // check for that.  If false, return false, otherwise, continue
-            // with our checks.
+            // Roles may also be part of the SiteMapNode.
+            // In .NET 8, we'll need a different approach than relying on base class.
 
-            if (!base.IsAccessibleToUser(context, node))
-                return false;
+            // Legacy base class check removed
 
+            // Adapted to work with a generic object instead of SiteMapNode
             bool primaryBlogInstanceOnly;
-            if (!string.IsNullOrWhiteSpace(node["primaryBlogInstanceOnly"]) && bool.TryParse(node["primaryBlogInstanceOnly"], out primaryBlogInstanceOnly))
+            var nodeAsDictionary = node as IDictionary<string, string>;
+            if (nodeAsDictionary != null && !string.IsNullOrWhiteSpace(nodeAsDictionary["primaryBlogInstanceOnly"]) && bool.TryParse(nodeAsDictionary["primaryBlogInstanceOnly"], out primaryBlogInstanceOnly))
             {
                 if (primaryBlogInstanceOnly && !Blog.CurrentInstance.IsPrimary)
                 {
@@ -31,19 +31,19 @@
                 }
             }
 
-            if (!String.IsNullOrWhiteSpace(node["rights"]))
+            if (nodeAsDictionary != null && !String.IsNullOrWhiteSpace(nodeAsDictionary["rights"]))
             {
                 // By default, all specified Rights must exist.
                 // We allow this to be overridden via the "rightsAuthorizationCheck"
                 // attribute.
 
                 AuthorizationCheck authCheck = AuthorizationCheck.HasAll;
-                if (!String.IsNullOrWhiteSpace(node["rightsAuthorizationCheck"]))
+                if (nodeAsDictionary != null && !String.IsNullOrWhiteSpace(nodeAsDictionary["rightsAuthorizationCheck"]))
                 {
-                    authCheck = Utils.ParseEnum<AuthorizationCheck>(node["rightsAuthorizationCheck"], AuthorizationCheck.HasAll);
+                    authCheck = Utils.ParseEnum<AuthorizationCheck>(nodeAsDictionary["rightsAuthorizationCheck"], AuthorizationCheck.HasAll);
                 }
 
-                string[] rightsRaw = node["rights"].Split(new char[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries);
+                string[] rightsRaw = nodeAsDictionary["rights"].Split(new char[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries);
 
                 List<Rights> rightsToCheck = new List<Rights>();
                 foreach (string r in rightsRaw)

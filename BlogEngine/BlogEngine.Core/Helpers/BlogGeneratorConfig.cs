@@ -1,6 +1,6 @@
-﻿using BlogEngine.Core.DataStore;
+using BlogEngine.Core.DataStore;
 using System.IO;
-using System.Web.Hosting;
+using Microsoft.AspNetCore.Hosting;
 using System.Xml;
 using System.Xml.Serialization;
 using System.Collections.Specialized;
@@ -12,7 +12,28 @@ namespace BlogEngine.Core
     /// </summary>
     public class BlogGeneratorConfig
     {
-        static string TemplateLocation = HostingEnvironment.MapPath(Path.Combine(BlogConfig.StorageLocation, "blogs/_new"));
+        private static string _templateLocation;
+        static string TemplateLocation
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(_templateLocation))
+                {
+                    // Default to current directory if not initialized through InitTemplateLocation
+                    _templateLocation = Path.Combine(Directory.GetCurrentDirectory(), BlogConfig.StorageLocation, "blogs/_new");
+                }
+                return _templateLocation;
+            }
+        }
+
+        /// <summary>
+        /// Initializes the template location with the web hosting environment
+        /// </summary>
+        /// <param name="environment">The web hosting environment</param>
+        public static void InitTemplateLocation(IWebHostEnvironment environment)
+        {
+            _templateLocation = Path.Combine(environment.ContentRootPath, BlogConfig.StorageLocation, "blogs/_new");
+        }
         static string ConfigFile = "setup.xml";
 
         /// <summary>
@@ -33,12 +54,12 @@ namespace BlogEngine.Core
         public static string PostContent { get; set; }
 
         /// <summary>
-        /// Reads widget zone from file in the template folder and serializes it 
+        /// Reads widget zone from file in the template folder and serializes it
         /// as WidgetData to format that can be saved  to database
         /// </summary>
-        public static string WidgetZone 
-        { 
-            get 
+        public static string WidgetZone
+        {
+            get
             {
                 var filePath = Path.Combine(TemplateLocation, "datastore", "widgets", "be_WIDGET_ZONE.xml");
                 var content = "";
@@ -48,7 +69,7 @@ namespace BlogEngine.Core
                 var xml = (XmlDocument)x.Deserialize(reader);
                 var wd = new WidgetData { Settings = xml.InnerXml };
                 var xs = new XmlSerializer(wd.GetType());
-                
+
                 using (var sw = new StringWriter())
                 {
                     xs.Serialize(sw, wd);
@@ -56,7 +77,7 @@ namespace BlogEngine.Core
                 }
                 reader.Close();
                 return content;
-            } 
+            }
         }
 
         /// <summary>

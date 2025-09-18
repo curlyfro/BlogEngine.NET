@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Web.Hosting;
+using Microsoft.AspNetCore.Hosting;
 
 namespace BlogEngine.Core.Providers
 {
@@ -11,6 +11,11 @@ namespace BlogEngine.Core.Providers
     /// </summary>
     public partial class XmlFileSystemProvider : BlogFileSystemProvider
     {
+        /// <summary>
+        /// Static WebHostEnvironment instance that must be set during application startup
+        /// </summary>
+        public static IWebHostEnvironment WebHostEnvironment { get; set; }
+
         #region Properties
         /// <summary>
         /// gets the absolute file path from a virtual path.
@@ -22,7 +27,15 @@ namespace BlogEngine.Core.Providers
             //VirtualPath = VirtualPath.Trim();
             //var fileContainer = string.Concat(Blog.CurrentInstance.StorageLocation.Trim(), "files/").Trim();
             //VirtualPath = VirtualPath.ToLower().StartsWith(fileContainer.ToLower()) ? VirtualPath : string.Format("{0}{1}", fileContainer, VirtualPath);
-            return HostingEnvironment.MapPath(string.IsNullOrWhiteSpace(VirtualPath) ? "~" : VirtualPath);
+            if (WebHostEnvironment == null)
+                throw new InvalidOperationException("WebHostEnvironment has not been initialized. Set it during application startup.");
+
+            VirtualPath = string.IsNullOrWhiteSpace(VirtualPath) ? "~" : VirtualPath;
+            // Replace ~ with content root path
+            if (VirtualPath.StartsWith("~"))
+                return Path.Combine(WebHostEnvironment.ContentRootPath, VirtualPath.Substring(1).TrimStart('/'));
+
+            return VirtualPath;
         }
 
         private static string RelativeFilePath(string VirtualPath)
@@ -115,7 +128,7 @@ namespace BlogEngine.Core.Providers
         /// <returns>the directory object or null for no directory found</returns>
         public override FileSystem.Directory GetDirectory(string VirtualPath)
         {
-            
+
             return GetDirectory(VirtualPath, true);
         }
 

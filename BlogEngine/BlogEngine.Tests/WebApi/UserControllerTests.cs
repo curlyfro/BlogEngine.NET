@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
@@ -9,6 +9,7 @@ using System.Web.Http;
 using System.Web.Http.Controllers;
 using System.Web.Http.Hosting;
 using System.Web.Http.Routing;
+using System.Reflection;
 
 namespace BlogEngine.Tests.WebApi
 {
@@ -27,8 +28,12 @@ namespace BlogEngine.Tests.WebApi
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "controller", "users" } });
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+
+            // Set the request property via reflection since it's not directly accessible in .NET Core
+            typeof(UsersController).GetProperty("Request").SetValue(_ctrl, request);
+
+            // Add the config to the request properties
+            request.Properties.Add("MS_HttpConfiguration", config);
         }
 
         [TestMethod]
@@ -79,8 +84,12 @@ namespace BlogEngine.Tests.WebApi
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "id", "delete" } });
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+
+            // Set the request property via reflection since it's not directly accessible in .NET Core
+            typeof(UsersController).GetProperty("Request").SetValue(_ctrl, request);
+
+            // Add the config to the request properties
+            request.Properties.Add("MS_HttpConfiguration", config);
 
             var items = new List<BlogUser>();
             items.Add(new BlogUser());

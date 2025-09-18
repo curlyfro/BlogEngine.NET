@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.Web.HttpModules
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpModules
 {
     using System;
     using System.IO.Compression;
@@ -10,9 +14,8 @@
     /// <summary>
     /// Compresses the output using standard gzip/deflate.
     /// </summary>
-    public sealed class CompressionModule : IHttpModule
-    {
-        #region Constants and Fields
+    public sealed class CompressionModule     {
+RequestDelegate _next = null;        #region Constants and Fields
 
         /// <summary>
         /// The deflate string.
@@ -90,21 +93,12 @@
         {
             // Nothing to dispose; 
         }
-
-        /// <summary>
-        /// Initializes a module and prepares it to handle requests.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpApplication"></see> 
-        ///     that provides access to the methods, properties, and events common to 
-        ///     all application objects within an ASP.NET application.
-        /// </param>
-        void IHttpModule.Init(HttpApplication context)
+/*/* This method is used to register events. */
+void IHttpModule.Init(HttpApplication context)
         {
             context.PreRequestHandlerExecute += ContextPostReleaseRequestState;
             context.Error += new EventHandler(context_Error);
-        }
-
+        }*/
         void context_Error(object sender, EventArgs e)
         {
             HttpContext context = ((HttpApplication)sender).Context;
@@ -149,7 +143,8 @@
         /// <param name="encoding">The encoding.</param>
         private static void SetEncoding(string encoding)
         {
-            HttpContext.Current.Response.AppendHeader("Content-encoding", encoding);
+            /* Added by CTA: In this context, this is a Controller object */
+this.Response.Headers.Add("Content-encoding", encoding);
         }
 
         /// <summary>
@@ -217,7 +212,7 @@
             response.StatusCode = (int)HttpStatusCode.NotModified;
             response.SuppressContent = true;
         }
-
+publicCompressionModule(RequestDelegatenext){_next = next;}
         #endregion
     }
 }

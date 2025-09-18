@@ -1,7 +1,8 @@
-﻿namespace BlogEngine.Core
+namespace BlogEngine.Core
 {
-    using System.Security.Principal;
-    using System.Web.Security;
+using System.Security.Principal;
+    // System.Web.Security.Roles is not available in .NET Core/.NET 8
+using System;
 
     /// <summary>
     /// Custom IPrincipal class used for authorization.
@@ -24,7 +25,7 @@
         /// <param name="roleName">The name of the role for which to check membership.</param>
         /// <returns>true if the current principal is a member of the specified role; otherwise, false.</returns>
         public bool IsInRole(string roleName)
-        { 
+        {
             if (Identity == null || !Identity.IsAuthenticated || string.IsNullOrEmpty(Identity.Name))
                 return false;
 
@@ -32,7 +33,10 @@
             // Security.CurrentUser.IsInRole will look to this IsInRole() method here --
             // resulting in an endless loop.  Need to query the role provider directly.
 
-            return Roles.IsUserInRole(Identity.Name, roleName);
+            // TODO: Replace with proper role check implementation
+            // The Roles class from System.Web.Security is not available in .NET Core
+            // This is a placeholder that should be replaced with proper role management
+            return false; // Default implementation returns false until proper role checking is implemented
         }
 
         /// <summary>

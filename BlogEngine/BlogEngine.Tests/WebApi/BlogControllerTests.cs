@@ -1,4 +1,4 @@
-﻿using BlogEngine.Tests.Fakes;
+using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
 using System;
@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Web.Http;
 using System.Web.Http.Controllers;
 using System.Web.Http.Hosting;
@@ -29,8 +30,13 @@ namespace BlogEngine.Tests.WebApi
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "controller", "blogs" } });
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+
+            // Use reflection to set the Request property
+            PropertyInfo requestProperty = typeof(ApiController).GetProperty("Request");
+            requestProperty.SetValue(_ctrl, request);
+
+            // Use string key instead of HttpPropertyKeys.HttpConfigurationKey
+            request.Properties["MS_HttpConfiguration"] = config;
         }
 
         [TestMethod]
@@ -88,8 +94,13 @@ namespace BlogEngine.Tests.WebApi
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "id", "delete" } });
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+
+            // Use reflection to set the Request property
+            PropertyInfo requestProperty = typeof(ApiController).GetProperty("Request");
+            requestProperty.SetValue(_ctrl, request);
+
+            // Use string key instead of HttpPropertyKeys.HttpConfigurationKey
+            request.Properties["MS_HttpConfiguration"] = config;
 
             var items = new List<BlogEngine.Core.Data.Models.Blog>();
             items.Add(new BlogEngine.Core.Data.Models.Blog()

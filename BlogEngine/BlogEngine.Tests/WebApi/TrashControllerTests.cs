@@ -1,8 +1,9 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Web.Http;
 using System.Web.Http.Controllers;
 using System.Web.Http.Hosting;
@@ -25,8 +26,9 @@ namespace BlogEngine.Tests.WebApi
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "controller", "trash" } });
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            // Setting the request via reflection as the property may not be directly accessible
+            typeof(ApiController).GetProperty("Request").SetValue(_ctrl, request);
+            request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
         }
 
         [TestMethod]

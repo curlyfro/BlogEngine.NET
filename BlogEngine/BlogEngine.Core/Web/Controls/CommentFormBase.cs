@@ -1,11 +1,12 @@
-﻿using System.Web.UI;
+using Microsoft.AspNetCore.SystemWebAdapters.UI.WebControls;
+using Microsoft.AspNetCore.Components;
 
 namespace BlogEngine.Core.Web.Controls
 {
     /// <summary>
     /// Base class for comment form control
     /// </summary>
-    public class CommentFormBase : UserControl
+    public class CommentFormBase : ComponentBase
     {
         /// <summary>
         /// Current post

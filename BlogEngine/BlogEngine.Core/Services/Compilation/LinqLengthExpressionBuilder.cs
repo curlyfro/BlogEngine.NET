@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Linq Length Expression Builder
 // </summary>
@@ -6,12 +6,12 @@
 
 namespace BlogEngine.Core.Compilation
 {
-    using System;
-    using System.CodeDom;
-    using System.Data.Linq.Mapping;
-    using System.Linq;
-    using System.Web.Compilation;
-    using System.Web.UI;
+using System;
+using System.CodeDom;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Linq;
+using System.Reflection;
+using Microsoft.AspNetCore.SystemWebAdapters;
 
     /// <summary>
     /// Linq Length Expression Builder
@@ -24,7 +24,7 @@ namespace BlogEngine.Core.Compilation
     /// &lt;asp:TextBox ID="TextBoxName" runat="server" MaxLength='&lt;%$LinqLength:Employee.Name%&gt;' /&gt;
     /// </example>
     [ExpressionPrefix("LinqLength")]
-    public class LinqLengthExpressionBuilder : ExpressionBuilder
+    public class LinqLengthExpressionBuilder // : ExpressionBuilder - This will need custom implementation for AspNetCore
     {
         #region Public Methods
 
@@ -43,8 +43,8 @@ namespace BlogEngine.Core.Compilation
         /// <returns>
         /// A CodeExpression.
         /// </returns>
-        public override CodeExpression GetCodeExpression(
-            BoundPropertyEntry entry, object parsedData, ExpressionBuilderContext context)
+        public CodeExpression GetCodeExpression(
+            object entry, object parsedData, object context)
         {
             var typeName = BeforeLast(entry.Expression, ".");
             var propertyName = AfterLast(entry.Expression, ".");
@@ -149,11 +149,11 @@ namespace BlogEngine.Core.Compilation
         {
             var attribute =
                 (ColumnAttribute)
-                BuildManager.GetType(typeName, true).GetProperty(propertyName).GetCustomAttributes(
+                Type.GetType(typeName, true).GetProperty(propertyName).GetCustomAttributes(
                     typeof(ColumnAttribute), false).Single();
-                
+
                 // <-- look, I just had to use a tiny bit of LINQ in this code!
-            return int.Parse(BetweenFirst(attribute.DbType, "char(", ")"));
+            return int.Parse(BetweenFirst(attribute.TypeName, "char(", ")"));
         }
 
         #endregion

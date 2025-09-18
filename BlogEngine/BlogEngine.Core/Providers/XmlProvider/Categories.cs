@@ -1,12 +1,12 @@
-﻿namespace BlogEngine.Core.Providers
+namespace BlogEngine.Core.Providers
 {
     using System;
     using System.Collections.Generic;
-    using System.IO;
-    using System.Linq;
-    using System.Text;
-    using System.Web.Hosting;
-    using System.Xml;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Microsoft.AspNetCore.Hosting;
+using System.Xml;
 
     /// <summary>
     /// A storage provider for BlogEngine that uses XML files.
@@ -46,7 +46,7 @@
         /// </returns>
         public override List<Category> FillCategories(Blog blog)
         {
-            var fileName = HostingEnvironment.MapPath(blog.StorageLocation + "categories.xml");
+            var fileName = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, blog.StorageLocation + "categories.xml");
             if (!File.Exists(fileName))
             {
                 return null;

@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Base Server Object Expression Builder
 // </summary>
@@ -6,12 +6,47 @@
 
 namespace BlogEngine.Core.Compilation
 {
-    using System;
-    using System.CodeDom;
-    using System.ComponentModel;
-    using System.Web;
-    using System.Web.Compilation;
-    using System.Web.UI;
+using System;
+using System.CodeDom;
+using System.ComponentModel;
+using Microsoft.AspNetCore.Http;
+
+    /// <summary>
+    /// Replacement for System.Web.Compilation.ExpressionBuilder
+    /// </summary>
+    public abstract class ExpressionBuilder
+    {
+        public virtual bool SupportsEvaluate { get { return false; } }
+
+        public virtual object EvaluateExpression(
+            object target, BoundPropertyEntry entry, object parsedData, ExpressionBuilderContext context)
+        {
+            return null;
+        }
+
+        public virtual CodeExpression GetCodeExpression(
+            BoundPropertyEntry entry, object parsedData, ExpressionBuilderContext context)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Replacement for ExpressionBuilderContext
+    /// </summary>
+    public class ExpressionBuilderContext
+    {
+    }
+
+    /// <summary>
+    /// Replacement for BoundPropertyEntry
+    /// </summary>
+    public class BoundPropertyEntry
+    {
+        public string Expression { get; set; }
+        public Type DeclaringType { get; set; }
+        public System.Reflection.PropertyInfo PropertyInfo { get; set; }
+    }
 
     /// <summary>
     /// Base Server Object Expression Builder
@@ -88,7 +123,7 @@ namespace BlogEngine.Core.Compilation
         {
             var inputParams = new CodeExpression[]
                 {
-                    new CodePrimitiveExpression(entry.Expression.Trim()), new CodeTypeOfExpression(entry.DeclaringType), 
+                    new CodePrimitiveExpression(entry.Expression.Trim()), new CodeTypeOfExpression(entry.DeclaringType),
                     new CodePrimitiveExpression(entry.PropertyInfo.Name)
                 };
 
@@ -115,7 +150,8 @@ namespace BlogEngine.Core.Compilation
         public object GetRequestedValue(string key, Type targetType, string propertyName)
         {
             // First make sure that the server object will be available
-            if (HttpContext.Current == null)
+            var httpContextAccessor = new HttpContextAccessor();
+            if (httpContextAccessor.HttpContext == null)
             {
                 return null;
             }

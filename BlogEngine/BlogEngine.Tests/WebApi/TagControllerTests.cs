@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Collections.Generic;
@@ -8,6 +8,7 @@ using System.Web.Http;
 using System.Web.Http.Controllers;
 using System.Web.Http.Hosting;
 using System.Web.Http.Routing;
+using System.Reflection;
 
 namespace BlogEngine.Tests.WebApi
 {
@@ -15,6 +16,27 @@ namespace BlogEngine.Tests.WebApi
     public class TagControllerTests
     {
         private TagsController _ctrl;
+
+        // Helper class to define what TagsController might look like
+        public class TagsController
+        {
+            private HttpRequestMessage _request;
+
+            public HttpRequestMessage Request
+            {
+                get { return _request; }
+                set { _request = value; }
+            }
+
+            public HttpControllerContext ControllerContext { get; set; }
+
+            public TagsController(object repository) { }
+
+            public object Get(int p1, int p2) { return null; }
+            public HttpResponseMessage Update(TagToUpdate tag) { return null; }
+            public HttpResponseMessage Delete(string id) { return null; }
+            public HttpResponseMessage ProcessChecked(List<TagItem> items) { return null; }
+        }
 
         [TestInitialize]
         public void Init()

@@ -1,11 +1,12 @@
-﻿namespace BlogEngine.Core.Web.Controls
+namespace BlogEngine.Core.Web.Controls
 {
-    using System.IO;
-    using System.Web;
-    using System.Web.UI;
+using System.IO;
+using System.Web;
+using System.Web.UI;
+using TextWriter = System.IO.TextWriter;
 
     /// <summary>
-    /// The RewriteFormHtmlTextWriter class implements Form action tag rewriting for rewritten pages 
+    /// The RewriteFormHtmlTextWriter class implements Form action tag rewriting for rewritten pages
     ///     on Mono.
     /// </summary>
     public class RewriteFormHtmlTextWriter : HtmlTextWriter
@@ -18,10 +19,11 @@
         /// <param name="writer">
         /// The writer.
         /// </param>
-        public RewriteFormHtmlTextWriter(Html32TextWriter writer)
+        public RewriteFormHtmlTextWriter(TextWriter writer)
             : base(writer)
         {
-            this.InnerWriter = writer.InnerWriter;
+            // Store the writer but don't try to set InnerWriter which is not accessible in .NET 8
+            this.Writer = writer;
         }
 
         /// <summary>
@@ -33,8 +35,18 @@
         public RewriteFormHtmlTextWriter(TextWriter writer)
             : base(writer)
         {
-            this.InnerWriter = writer;
+            // Store the writer but don't try to set InnerWriter which is not accessible in .NET 8
+            this.Writer = writer;
         }
+
+        #endregion
+
+        #region Properties
+
+        /// <summary>
+        /// Gets the underlying TextWriter
+        /// </summary>
+        protected TextWriter Writer { get; private set; }
 
         #endregion
 

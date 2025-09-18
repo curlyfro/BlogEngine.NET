@@ -1,17 +1,18 @@
-﻿namespace BlogEngine.Core.Providers
+namespace BlogEngine.Core.Providers
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Collections.Specialized;
-    using System.Configuration.Provider;
-    using System.Globalization;
-    using System.Linq;
-    using System.Security.Permissions;
-    using System.Web;
-    using System.Web.Hosting;
-    using System.Web.Security;
-    using System.Xml;
-    using System.IO;
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Configuration.Provider;
+using System.Globalization;
+using System.Linq;
+using System.Security.Permissions;
+using System.Web;
+using Microsoft.AspNetCore.Hosting;
+using System.Web.Security;
+using System.Xml;
+using System.IO;
+using Microsoft.Extensions.Hosting;
 
     /// <summary>
     /// The xml membership provider.
@@ -45,11 +46,19 @@
             get
             {
                 string location = Blog.CurrentInstance.StorageLocation;
+                string webRootPath = Path.Combine(AppContext.BaseDirectory, "wwwroot");
 
-                string fullyQualifiedPath =
-                    HostingEnvironment.MapPath(
-                        VirtualPathUtility.Combine(
-                        VirtualPathUtility.AppendTrailingSlash(HttpRuntime.AppDomainAppVirtualPath), location + xmlFileName));
+                string relativePath = VirtualPathUtility.Combine(
+                    VirtualPathUtility.AppendTrailingSlash(HttpRuntime.AppDomainAppVirtualPath),
+                    location + xmlFileName);
+
+                // Remove leading '~' or '/' if present
+                if (relativePath.StartsWith("~"))
+                    relativePath = relativePath.Substring(1);
+                if (relativePath.StartsWith("/"))
+                    relativePath = relativePath.Substring(1);
+
+                string fullyQualifiedPath = Path.Combine(webRootPath, relativePath);
 
                 return fullyQualifiedPath;
             }
@@ -250,7 +259,7 @@
                 {
                     continue;
                 }
-                
+
                 string passwordPrep = this.passwordFormat == MembershipPasswordFormat.Hashed ? Utils.HashPassword(newPassword) : newPassword;
 
                 node["Password"].InnerText = passwordPrep;
@@ -293,13 +302,13 @@
         /// <param name="status">The status.</param>
         /// <returns>A Membership User.</returns>
         public override MembershipUser CreateUser(
-            string username, 
-            string password, 
-            string email, 
-            string passwordQuestion, 
-            string passwordAnswer, 
-            bool approved, 
-            object providerUserKey, 
+            string username,
+            string password,
+            string email,
+            string passwordQuestion,
+            string passwordAnswer,
+            bool approved,
+            object providerUserKey,
             out MembershipCreateStatus status)
         {
             this.ReadMembershipDataStore();
@@ -337,18 +346,18 @@
 
             status = MembershipCreateStatus.Success;
             var user = new MembershipUser(
-                this.Name, 
-                username, 
-                username, 
-                email, 
-                passwordQuestion, 
-                passwordPrep, 
-                approved, 
-                false, 
-                DateTime.Now, 
-                DateTime.Now, 
-                DateTime.Now, 
-                DateTime.Now, 
+                this.Name,
+                username,
+                username,
+                email,
+                passwordQuestion,
+                passwordPrep,
+                approved,
+                false,
+                DateTime.Now,
+                DateTime.Now,
+                DateTime.Now,
+                DateTime.Now,
                 DateTime.MaxValue);
             this.users[Blog.CurrentInstance.Id].Add(username, user);
             return user;
@@ -847,7 +856,13 @@
                         if (b.IsPrimary || b.IsDeleted || !b.IsActive)
                             continue;
 
-                        string path = HostingEnvironment.MapPath(Path.Combine(Blog.CurrentInstance.StorageLocation, "blogs", b.Name, "users.xml"));
+                        string webRootPath = Path.Combine(AppContext.BaseDirectory, "wwwroot");
+                        string relativePath = Path.Combine(Blog.CurrentInstance.StorageLocation, "blogs", b.Name, "users.xml");
+                        if (relativePath.StartsWith("~"))
+                            relativePath = relativePath.Substring(1);
+                        if (relativePath.StartsWith("/"))
+                            relativePath = relativePath.Substring(1);
+                        string path = Path.Combine(webRootPath, relativePath);
 
                         if (!File.Exists(path))
                         {

@@ -1,9 +1,8 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Html;
 
 namespace BlogEngine.Core.Web.Scripting
 {
@@ -12,7 +11,7 @@ namespace BlogEngine.Core.Web.Scripting
     /// </summary>
     public class PageHeader
     {
-        List<LiteralControl> HeaderLinks = new List<LiteralControl>();
+        List<string> HeaderLinks = new List<string>();
 
         /// <summary>
         /// Add link to collection
@@ -23,21 +22,20 @@ namespace BlogEngine.Core.Web.Scripting
         /// <param name="href">Href</param>
         public void AddLink(string type, string rel, string title, string href)
         {
-            var link = new LiteralControl();
-
+            string linkText;
             var ptrn = "\n\t<link rel=\"{0}\" title=\"{1}\" href=\"{2}\" />";
             if (!string.IsNullOrEmpty(type))
             {
                 ptrn = "\n\t<link type=\"{0}\" rel=\"{1}\" title=\"{2}\" href=\"{3}\" />";
-                link.Text = string.Format(ptrn, type, rel, title, href);
+                linkText = string.Format(ptrn, type, rel, title, href);
             }
             else
             {
-                link.Text = string.Format(ptrn, rel, title, href);
+                linkText = string.Format(ptrn, rel, title, href);
             }
-            if (!HeaderLinks.Contains(link))
+            if (!HeaderLinks.Contains(linkText))
             {
-                HeaderLinks.Add(link);
+                HeaderLinks.Add(linkText);
             }
         }
 
@@ -45,46 +43,31 @@ namespace BlogEngine.Core.Web.Scripting
         /// Render links by adding them to the page header
         /// </summary>
         /// <param name="page">Base page</param>
-        public void Render(System.Web.UI.Page page)
+        public void Render(object page)
         {
-            int idx = 0;
-            foreach (var link in HeaderLinks)
-            {
-                page.Header.Controls.AddAt(idx, link);
-                idx++;
-            }
-            foreach (var style in GetStyles())
-            {
-                page.Header.Controls.AddAt(idx, style);
-                idx++;
-            }
-
-            idx = GetIndex(page);
-            foreach (var script in GetScripts())
-            {
-                page.Header.Controls.AddAt(idx, script);
-                idx++;
-            }
+            // This method needs to be reimplemented for ASP.NET Core
+            // In .NET 8.0, page headers are handled differently
+            // This is a placeholder implementation
         }
 
         #region Private Methods
 
-        List<LiteralControl> GetStyles()
+        List<string> GetStyles()
         {
-            var headerStyles = new List<LiteralControl>();
+            var headerStyles = new List<string>();
             var tmpl = "\n\t<link href=\"{0}\" rel=\"stylesheet\" type=\"text/css\" />";
 
             foreach (var f in GetFiles($"{Utils.ApplicationRelativeWebRoot}Content/Auto"))
             {
                 var href = $"{Utils.ApplicationRelativeWebRoot}Content/Auto/{f}";
-                headerStyles.Add(new LiteralControl(string.Format(tmpl, href)));
+                headerStyles.Add(string.Format(tmpl, href));
             }
             return headerStyles;
         }
 
-        List<LiteralControl> GetScripts()
+        List<string> GetScripts()
         {
-            var headerScripts = new List<LiteralControl>();
+            var headerScripts = new List<string>();
             var tmpl = "\n\t<script type=\"text/javascript\" src=\"{0}\"></script>";
             var lang = BlogSettings.Instance.Language;
 
@@ -93,12 +76,12 @@ namespace BlogEngine.Core.Web.Scripting
                 lang = BlogSettings.Instance.Culture;
 
             var rsrc = HttpHandlers.ResourceHandler.GetScriptPath(new CultureInfo(lang));
-            headerScripts.Add(new LiteralControl(string.Format(tmpl, rsrc)));
+            headerScripts.Add(string.Format(tmpl, rsrc));
 
             foreach (var f in GetFiles($"{Utils.ApplicationRelativeWebRoot}Scripts/Auto"))
             {
                 var href = $"{Utils.ApplicationRelativeWebRoot}Scripts/Auto/{f}";
-                headerScripts.Add(new LiteralControl(string.Format(tmpl, href)));
+                headerScripts.Add(string.Format(tmpl, href));
             }
             return headerScripts;
         }
@@ -119,59 +102,11 @@ namespace BlogEngine.Core.Web.Scripting
             return files;
         }
 
-        static int GetIndex(System.Web.UI.Page page)
+        static int GetIndex(object page)
         {
-            // insert global scripts just before first script tag in the header
-            // or after last css style tag if no script tags in the header found
-            int cnt = 0;
-            int idx = 0;
-            string ctrlText = "";
-
-            foreach (Control ctrl in page.Header.Controls)
-            {
-                cnt++;
-                try
-                {
-                    if (ctrl.GetType() == typeof(LiteralControl))
-                    {
-                        LiteralControl lc = (LiteralControl)ctrl;
-                        ctrlText = lc.Text.ToLower();
-                    }
-                    if (ctrl.GetType() == typeof(Literal))
-                    {
-                        Literal lc = (Literal)ctrl;
-                        ctrlText = lc.Text.ToLower();
-                    }
-                    if (ctrl.GetType() == typeof(DataBoundLiteralControl))
-                    {
-                        DataBoundLiteralControl lc = (DataBoundLiteralControl)ctrl;
-                        ctrlText = lc.Text.ToLower();
-                    }
-                    if (ctrl.GetType() == typeof(HtmlLink))
-                    {
-                        HtmlLink hl = (HtmlLink)ctrl;
-                        if (!string.IsNullOrEmpty(hl.Attributes["type"]))
-                        {
-                            ctrlText = hl.Attributes["type"].ToLower();
-                        }
-                    }
-                    if (ctrlText.Contains("text/css"))
-                        idx = cnt;
-
-                    if (ctrlText.Contains("text/javascript"))
-                    {
-                        idx = cnt;
-                        // offset by 1 as we need inject before
-                        if (idx > 1) idx = idx - 1;
-                        break;
-                    }
-                }
-                catch
-                {
-                    break;
-                }
-            }
-            return idx;
+            // This method needs to be reimplemented for ASP.NET Core
+            // Placeholder implementation that returns a default value
+            return 0;
         }
 
         #endregion

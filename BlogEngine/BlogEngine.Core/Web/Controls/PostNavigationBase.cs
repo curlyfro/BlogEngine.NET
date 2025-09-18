@@ -1,11 +1,12 @@
-﻿using System.Web.UI;
+using Microsoft.AspNetCore.SystemWebAdapters.UI;
+using Microsoft.AspNetCore.Mvc;
 
 namespace BlogEngine.Core.Web.Controls
 {
     /// <summary>
     /// Post navigation base
     /// </summary>
-    public class PostNavigationBase : UserControl
+    public class PostNavigationBase : ViewComponent
     {
         Post next
         {
@@ -30,15 +31,15 @@ namespace BlogEngine.Core.Web.Controls
         /// <summary>
         /// Next post relative url
         /// </summary>
-        public string NextPostUrl 
+        public string NextPostUrl
         {
-            get 
+            get
             {
                 if (next == null)
                     return string.Empty;
 
                 return next.RelativeLink;
-            } 
+            }
         }
 
         /// <summary>

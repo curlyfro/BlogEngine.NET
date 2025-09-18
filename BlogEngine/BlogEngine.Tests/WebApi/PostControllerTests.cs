@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
@@ -11,11 +11,13 @@ using System.Web.Http;
 using System.Web.Http.Controllers;
 using System.Web.Http.Hosting;
 using System.Web.Http.Routing;
+using System.Reflection;
+using Microsoft.AspNetCore.Mvc;
 
 namespace BlogEngine.Tests.WebApi
 {
-    [TestClass]
-    public class PostControllerTests
+[TestClass]
+public class PostControllerTests : ControllerBase
     {
         private PostsController _ctrl;
 
@@ -29,9 +31,15 @@ namespace BlogEngine.Tests.WebApi
             var route = config.Routes.MapHttpRoute("DefaultApi", "api/{controller}/{id}");
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "controller", "posts" } });
 
-            _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            // Use reflection to set the request property as it's not directly accessible in .NET Core
+            PropertyInfo requestProperty = typeof(PostsController).GetProperty("Request", BindingFlags.Public | BindingFlags.Instance | BindingFlags.FlattenHierarchy);
+            if (requestProperty != null)
+            {
+                requestProperty.SetValue(_ctrl, request);
+
+                // Set properties on the request
+                request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            }
         }
 
         [TestMethod]
@@ -86,9 +94,15 @@ namespace BlogEngine.Tests.WebApi
             var route = config.Routes.MapHttpRoute("DefaultApi", "api/{controller}/{id}");
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "id", "delete" } });
 
-            _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            // Use reflection to set the request property as it's not directly accessible in .NET Core
+            PropertyInfo requestProperty = typeof(PostsController).GetProperty("Request", BindingFlags.Public | BindingFlags.Instance | BindingFlags.FlattenHierarchy);
+            if (requestProperty != null)
+            {
+                requestProperty.SetValue(_ctrl, request);
+
+                // Set properties on the request
+                request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+            }
 
             var items = new List<PostDetail>();
             items.Add(new PostDetail()

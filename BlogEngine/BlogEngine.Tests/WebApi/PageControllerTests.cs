@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
@@ -11,6 +11,7 @@ using System.Web.Http;
 using System.Web.Http.Controllers;
 using System.Web.Http.Hosting;
 using System.Web.Http.Routing;
+using System.Reflection;
 
 namespace BlogEngine.Tests.WebApi
 {
@@ -30,8 +31,14 @@ namespace BlogEngine.Tests.WebApi
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "controller", "pages" } });
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+
+            // Use reflection to set the Request property since it might be private or have a different name
+            var requestProperty = typeof(PagesController).GetProperty("Request",
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            if (requestProperty != null)
+                requestProperty.SetValue(_ctrl, request);
+
+            request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
         }
 
         [TestMethod]
@@ -87,8 +94,14 @@ namespace BlogEngine.Tests.WebApi
             var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "id", "delete" } });
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
-            _ctrl.Request = request;
-            _ctrl.Request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
+
+            // Use reflection to set the Request property since it might be private or have a different name
+            var requestProperty = typeof(PagesController).GetProperty("Request",
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            if (requestProperty != null)
+                requestProperty.SetValue(_ctrl, request);
+
+            request.Properties[HttpPropertyKeys.HttpConfigurationKey] = config;
 
             var items = new List<PageDetail>();
             items.Add(new PageDetail()

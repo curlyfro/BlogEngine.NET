@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.Web.HttpHandlers
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpHandlers
 {
     using System;
     using System.Text;
@@ -10,11 +14,13 @@
     ///     descriped at http://opensearch.a9.com/
     /// </summary>
     /// <remarks>
-    /// The OpenSearch document needs to be linked to from the 
+    /// The OpenSearch document needs to be linked to from the
     ///     HTML head tag. This link will be added automatically.
     /// </remarks>
-    public class OpenSearchHandler : IHttpHandler
+    public class OpenSearchHandler
     {
+        private RequestDelegate _next = null;
+
         #region Properties
 
         /// <summary>
@@ -30,19 +36,7 @@
             }
         }
 
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Enables processing of HTTP Web requests by a custom HttpHandler that implements the <see cref="T:System.Web.IHttpHandler"></see> interface.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpContext"></see> object that provides references to the intrinsic server objects (for example, Request, Response, Session, and Server) used to service HTTP requests.
-        /// </param>
-        public void ProcessRequest(HttpContext context)
+        public async Task Invoke(HttpContext context)
         {
             var settings = new XmlWriterSettings { Indent = true };
 
@@ -79,12 +73,18 @@
             context.Response.ContentEncoding = Encoding.UTF8;
             context.Response.ContentType = "text/xml";
             context.Response.Charset = "UTF-8";
-            context.Response.Cache.SetValidUntilExpires(true);
-            context.Response.Cache.SetExpires(DateTime.Now.AddDays(30));
-            context.Response.Cache.SetETag(Guid.NewGuid().ToString());
+
+            // Set cache headers for ASP.NET Core
+            var expiryDate = DateTime.Now.AddDays(30);
+            context.Response.Headers["Cache-Control"] = "public,max-age=2592000"; // 30 days in seconds
+            context.Response.Headers["Expires"] = expiryDate.ToString("R");
+            context.Response.Headers["ETag"] = $"\"{Guid.NewGuid().ToString()}\"";
         }
 
-        #endregion
+        public OpenSearchHandler(RequestDelegate next)
+        {
+            _next = next;
+        }
 
         #endregion
     }

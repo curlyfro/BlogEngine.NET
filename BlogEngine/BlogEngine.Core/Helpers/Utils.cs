@@ -1,25 +1,32 @@
-﻿namespace BlogEngine.Core
+using System.Text.Json;
+
+namespace BlogEngine.Core
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Globalization;
-    using System.IO;
-    using System.Linq;
-    using System.Net;
-    using System.Net.Mail;
-    using System.Reflection;
-    using System.Security;
-    using System.Security.Cryptography;
-    using System.Text;
-    using System.Text.RegularExpressions;
-    using System.Threading;
-    using System.Web;
-    using System.Web.Configuration;
-    using System.Web.UI;
-    using System.Web.UI.WebControls;
-    using System.Web.UI.HtmlControls;
-    using System.Xml;
-    using System.DirectoryServices;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Mail;
+using System.Reflection;
+using System.Security;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Web;
+using System.Web.Configuration;
+using System.Configuration;
+using HttpContext = System.Web.HttpContext;
+using HttpRequest = System.Web.HttpRequest;
+using HttpResponse = System.Web.HttpResponse;
+using HttpCookie = System.Web.HttpCookie;
+using HttpCookieCollection = System.Web.HttpCookieCollection;
+using VirtualPathUtility = System.Web.VirtualPathUtility;
+using Microsoft.AspNetCore.SystemWebAdapters;
+using System.Xml;
+using System.DirectoryServices;
     using BlogEngine.Core.Web.Controls;
     using BlogEngine.Core.Web.Extensions;
     using System.Net.Sockets;
@@ -118,7 +125,7 @@
 
         /// <summary>
         ///     Gets the relative URL of the blog feed. If a Feedburner username
-        ///     is entered in the admin settings page, it will return the 
+        ///     is entered in the admin settings page, it will return the
         ///     absolute Feedburner URL to the feed.
         /// </summary>
         public static string FeedUrl
@@ -355,20 +362,11 @@
         /// <param name="control">The ListControl</param>
         /// <param name="value">The value to select</param>
         /// <returns>The ListItem found and selected</returns>
-        public static ListItem SelectListItemByValue(ListControl control, string value)
+        public static object SelectListItemByValue(object control, string value)
         {
-            control.ClearSelection();
-            control.SelectedIndex = -1;
-
-            foreach (ListItem li in control.Items)
-            {
-                if (string.Equals(value, li.Value, StringComparison.OrdinalIgnoreCase))
-                {
-                    li.Selected = true;
-                    return li;
-                }
-            }
-
+            // ASP.NET Core doesn't support WebForms UI controls
+            // This method has been stubbed out during migration
+// and will need to be reimplemented using ASP.NET Core components
             return null;
         }
 
@@ -379,7 +377,7 @@
         /// <returns></returns>
         public static string ConvertToJson(object obj)
         {
-            return new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(obj);
+            return JsonSerializer.Serialize(obj);
         }
 
         /// <summary>
@@ -397,38 +395,11 @@
         /// <param name="addDeferAttribute">
         /// The add Defer Attribute.
         /// </param>
-        public static void AddJavaScriptInclude(System.Web.UI.Page page, string url, bool placeInBottom = false, bool addDeferAttribute = false)
+        public static void AddJavaScriptInclude(object page, string url, bool placeInBottom = false, bool addDeferAttribute = false)
         {
-            if (placeInBottom)
-            {
-                var deferAttr = (addDeferAttribute ? " defer=\"defer\"" : string.Empty);
-                var script = $"<script type=\"text/javascript\"{deferAttr} src=\"{url}\"></script>";
-                page.ClientScript.RegisterStartupScript(page.GetType(), url.GetHashCode().ToString(), script);
-            }
-            else
-            {
-                var script = new HtmlGenericControl("script");
-                script.Attributes["type"] = "text/javascript";
-                script.Attributes["src"] = url;
-                if (addDeferAttribute)
-                {
-                    script.Attributes["defer"] = "defer";
-                }
-
-                string itemsKey = "next-script-insert-position";
-                HttpContext context = HttpContext.Current;
-
-                // Inserting scripts in the beginning of the HEAD tag so any user
-                // scripts that may rely on our scripts (jQuery, etc) have these
-                // scripts available to them.  Also maintaining order so subsequent
-                // scripts are added after scripts we already added.
-
-                int? nextInsertPosition = context == null ? null : context.Items[itemsKey] as int?;
-                if (!nextInsertPosition.HasValue) { nextInsertPosition = 0; }
-
-                page.Header.Controls.AddAt(nextInsertPosition.Value, script);
-                if (context != null) { context.Items[itemsKey] = ++nextInsertPosition; }
-            }
+            // ASP.NET Core doesn't support WebForms UI controls
+            // This method has been stubbed out during migration
+// and will need to be reimplemented using ASP.NET Core components
         }
 
         /// <summary>
@@ -443,36 +414,43 @@
         public static IEnumerable<Assembly> CodeAssemblies()
         {
             var codeAssemblies = new List<Assembly>();
-            CompilationSection s = null;
             var assemblyName = "__code";
             try
             {
+                // In .NET 8, dynamic compilation is handled differently
+                // We'll check for App_Code assembly directly
                 try
-                {
-                    s = (CompilationSection)WebConfigurationManager.GetSection("system.web/compilation");
-                }
-                catch (SecurityException)
-                {
-                    // No read permissions on web.config due to the trust level (must be High or Full)
-                }
-
-                if (s != null && s.CodeSubDirectories != null && s.CodeSubDirectories.Count > 0)
-                {
-                    for (var i = 0; i < s.CodeSubDirectories.Count; i++)
-                    {
-                        assemblyName = $"App_SubCode_{s.CodeSubDirectories[i].DirectoryName}";
-                        codeAssemblies.Add(Assembly.Load(assemblyName));
-                    }
-                }
-                else
                 {
                     assemblyName = "App_Code";
                     codeAssemblies.Add(Assembly.Load(assemblyName));
                 }
+                catch (FileNotFoundException)
+                {
+                    // No App_Code assembly, try looking for directories
+                    string appCodePath = Path.Combine(HttpContext.Current.Server.MapPath("~/"), "App_Code");
+                    if (Directory.Exists(appCodePath))
+                    {
+                        // Look for subdirectories in App_Code
+                        var subdirectories = Directory.GetDirectories(appCodePath);
+                        foreach (var dir in subdirectories)
+                        {
+                            var dirName = new DirectoryInfo(dir).Name;
+                            assemblyName = $"App_SubCode_{dirName}";
+                            try
+                            {
+                                codeAssemblies.Add(Assembly.Load(assemblyName));
+                            }
+                            catch (FileNotFoundException)
+                            {
+                                // Ignore - no assembly for this subdirectory
+                            }
+                        }
+                    }
+                }
             }
-            catch (FileNotFoundException)
+            catch (Exception)
             {
-                /*ignore - code directory has no files*/
+                /*ignore - code directory has no files or other issues*/
             }
 
             try
@@ -695,7 +673,7 @@
         /// </returns>
         public static string GetSubDomain(Uri url)
         {
-           
+
             if (url.HostNameType == UriHostNameType.Dns)
             {
                 var host = url.Host;
@@ -739,71 +717,11 @@
         /// </summary>
         /// <param name="containerControl">The control that the user controls will be injected in to.</param>
         /// <param name="content">The string to parse for user controls.</param>
-        public static void InjectUserControls(System.Web.UI.Control containerControl, string content)
+        public static void InjectUserControls(object containerControl, string content)
         {
-            var currentPosition = 0;
-            var matches = BodyRegex.Matches(content);
-            var containerControls = containerControl.Controls;
-            var page = containerControl.Page;
-
-            foreach (Match match in matches)
-            {
-                // Add literal for content before custom tag should it exist.
-                if (match.Index > currentPosition)
-                {
-                    containerControls.Add(new LiteralControl(content.Substring(currentPosition, match.Index - currentPosition)));
-                }
-
-                // Now lets add our user control.
-                try
-                {
-                    var all = match.Groups[1].Value.Trim();
-                    Control usercontrol;
-
-                    if (!all.EndsWith(".ascx", StringComparison.OrdinalIgnoreCase))
-                    {
-                        var index = all.IndexOf(".ascx", StringComparison.OrdinalIgnoreCase) + 5;
-                        usercontrol = page.LoadControl(all.Substring(0, index));
-
-                        var parameters = page.Server.HtmlDecode(all.Substring(index));
-                        var type = usercontrol.GetType();
-                        var paramCollection = parameters.Split(new[] { ";" }, StringSplitOptions.RemoveEmptyEntries);
-
-                        foreach (var param in paramCollection)
-                        {
-                            var paramSplit = param.Split('=');
-                            var name = paramSplit[0].Trim();
-                            var value = paramSplit[1].Trim();
-                            var property = type.GetProperty(name);
-                            property.SetValue(
-                                usercontrol,
-                                Convert.ChangeType(value, property.PropertyType, CultureInfo.InvariantCulture),
-                                null);
-                        }
-                    }
-                    else
-                    {
-                        usercontrol = page.LoadControl(all);
-                    }
-
-                    containerControls.Add(usercontrol);
-
-                    // Now we will update our position.
-                    // currentPosition = myMatch.Index + myMatch.Groups[0].Length;
-                }
-                catch (Exception)
-                {
-                    // Whoopss, can't load that control so lets output something that tells the developer that theres a problem.
-                    containerControls.Add(
-                        new LiteralControl($"ERROR - UNABLE TO LOAD CONTROL : {match.Groups[1].Value}"));
-                }
-
-                currentPosition = match.Index + match.Groups[0].Length;
-            }
-
-            // Finally we add any trailing static text.
-            containerControls.Add(
-                new LiteralControl(content.Substring(currentPosition, content.Length - currentPosition)));
+            // ASP.NET Core doesn't support WebForms UI controls
+            // This method has been stubbed out during migration
+// and will need to be reimplemented using ASP.NET Core components
         }
 
         private static readonly Regex emailRegex = new Regex(
@@ -811,7 +729,7 @@
 
         private static readonly Regex validIpV4AddressRegex = new Regex(@"^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])$", RegexOptions.IgnoreCase);
         private static readonly Regex validHostnameRegex = new Regex(@"^(([a-z]|[a-z][a-z0-9\-]*[a-z0-9])\.)*([a-z]|[a-z][a-z0-9\-]*[a-z0-9])$", RegexOptions.IgnoreCase);
-        
+
 
         /// <summary>
         /// Email address by user name
@@ -908,7 +826,7 @@
             foreach (Assembly a in codeAssemblies)
             {
                 var types = a.GetTypes();
-                
+
                 Type extensionsAttribute = typeof(ExtensionAttribute);
 
                 sortedExtensions.AddRange(
@@ -1027,23 +945,17 @@
         /// </summary>
         /// <param name="control"></param>
         /// <returns></returns>
-        public static string RenderControl(System.Web.UI.Control control)
+        public static string RenderControl(object control)
         {
             if (control == null)
             {
                 throw new ArgumentNullException(nameof(control));
             }
 
-            using (var sWriter = new System.IO.StringWriter())
-            {
-                using (var hWriter = new System.Web.UI.HtmlTextWriter(sWriter))
-                {
-                    control.RenderControl(hWriter);
-                }
-
-                return sWriter.ToString();
-            }
-
+            // ASP.NET Core doesn't support WebForms UI controls
+            // This method has been stubbed out during migration
+// and will need to be reimplemented using ASP.NET Core components
+            return "";
         }
 
         /// <summary>
@@ -1132,7 +1044,7 @@
                 var smtp = new SmtpClient(smtpServer);
 
                 // don't send credentials if a server doesn't require it,
-                // linux smtp servers don't like that 
+                // linux smtp servers don't like that
                 if (!string.IsNullOrEmpty(smtpUserName))
                 {
                     smtp.Credentials = new NetworkCredential(smtpUserName, smtpPassword);
@@ -1218,9 +1130,9 @@
             DateTime incomingLastModifiedDate;
             DateTime.TryParse(request.Headers["If-Modified-Since"], out incomingLastModifiedDate);
 
-            response.Cache.SetLastModified(date);
-            response.Cache.SetCacheability(HttpCacheability.Public);
-            response.Cache.SetETag(etag);
+            response.Headers["Last-Modified"] = date.ToUniversalTime().ToString("R");
+            response.Headers["Cache-Control"] = "public";
+            response.Headers["ETag"] = etag;
 
             if (String.Compare(incomingEtag, etag) == 0 || incomingLastModifiedDate == date)
             {
@@ -1296,9 +1208,24 @@
         /// </returns>
         public static string Translate(string text, string defaultValue, CultureInfo culture)
         {
-            var resource = culture == null
-                               ? HttpContext.GetGlobalResourceObject("labels", text)
-                               : HttpContext.GetGlobalResourceObject("labels", text, culture);
+            // In ASP.NET Core, HttpContext.GetGlobalResourceObject is not available
+            // We need to use a different approach for localization
+            object resource = null;
+
+            try
+            {
+                // Try to get resource from the current context
+                // This is a placeholder for the actual implementation
+                // that would use IStringLocalizer or other ASP.NET Core localization mechanisms
+
+                // In a real implementation, you would inject IStringLocalizerFactory and use it to get resources
+                // For now, we'll return the default value or a missing resource message
+                resource = null;
+            }
+            catch
+            {
+                resource = null;
+            }
 
             return resource != null
                        ? resource.ToString()
@@ -1319,7 +1246,7 @@
 
             if (dir != null && Directory.Exists(dir))
             {
-                if (string.IsNullOrEmpty(file)) 
+                if (string.IsNullOrEmpty(file))
                     file = $"test{DateTime.Now.ToString("ddmmhhssss")}.txt";
 
                 try
@@ -1344,7 +1271,7 @@
         }
 
         /// <summary>
-        /// Recursively copies the contents of the source directory to the target directory, 
+        /// Recursively copies the contents of the source directory to the target directory,
         /// without exclusions.
         /// </summary>
         /// <param name="source">The source directory.</param>
@@ -1355,7 +1282,7 @@
         }
 
         /// <summary>
-        /// Recursively copies the contents of the source directory to the target directory, with 
+        /// Recursively copies the contents of the source directory to the target directory, with
         /// an optional list of directories to exclude.
         /// </summary>
         /// <param name="source">The source directory.</param>
@@ -1425,7 +1352,7 @@
             //}
             //catch { }
 
-            string webConfigPath = HttpContext.Current.Request.PhysicalApplicationPath + "\\web.config";
+            string webConfigPath = Path.Combine(GetPhysicalApplicationPath(), "web.config");
             try
             {
                 File.SetLastWriteTimeUtc(webConfigPath, DateTime.UtcNow);
@@ -1436,6 +1363,28 @@
                 Log("Utils.Recycle() : " + ex.Message);
             }
             return false;
+        }
+
+        /// <summary>
+        /// Gets the physical application path.
+        /// </summary>
+        /// <returns>The physical path to the application's root directory</returns>
+        public static string GetPhysicalApplicationPath()
+        {
+            // In ASP.NET Core, we need to use IWebHostEnvironment.ContentRootPath
+            // Since we don't have direct access to it, we'll use a workaround
+            var context = HttpContext.Current;
+            if (context != null)
+            {
+                // Try to get from HttpContext.Items which may be set during startup
+                if (context.Items["ContentRootPath"] is string contentRootPath)
+                {
+                    return contentRootPath;
+                }
+            }
+
+            // Fallback to the AppDomain's base directory
+            return AppDomain.CurrentDomain.BaseDirectory;
         }
 
         /// <summary>
@@ -1547,7 +1496,7 @@
 
             var readerSettings = new XmlReaderSettings
                 {
-                    MaxCharactersFromEntities = 1024, XmlResolver = new XmlSafeResolver() 
+                    MaxCharactersFromEntities = 1024, XmlResolver = new XmlSafeResolver()
                 };
 
             XmlDocument doc;
@@ -1563,7 +1512,7 @@
             {
                 return null;
             }
-            
+
             return doc;
         }
 

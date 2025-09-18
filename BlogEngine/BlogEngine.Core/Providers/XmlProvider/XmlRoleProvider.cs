@@ -1,4 +1,4 @@
-﻿namespace BlogEngine.Core.Providers
+namespace BlogEngine.Core.Providers
 {
     // Written by: Roman D. Clarkson
     // http://www.romanclarkson.com  inspirit@romanclarkson.com
@@ -9,10 +9,11 @@
     using System.IO;
     using System.Linq;
     using System.Security.Permissions;
-    using System.Web;
-    using System.Web.Hosting;
-    using System.Web.Security;
-    using System.Xml;
+using System.Web;
+using Microsoft.AspNetCore.Hosting;
+using System.Web.Security;
+using System.Xml;
+using Microsoft.Extensions.DependencyInjection;
 
 
     /// <summary>
@@ -52,10 +53,9 @@
             {
                 string location = Blog.CurrentInstance.StorageLocation;
 
-                string fullyQualifiedPath =
-                    HostingEnvironment.MapPath(
-                        VirtualPathUtility.Combine(
-                        VirtualPathUtility.AppendTrailingSlash(HttpRuntime.AppDomainAppVirtualPath), location + xmlFileName));
+                string fullyQualifiedPath = Path.Combine(
+                    AppContext.BaseDirectory,
+                    location + xmlFileName);
 
                 return fullyQualifiedPath;
             }
@@ -87,10 +87,10 @@
         /// Adds the specified user names to the specified roles for the configured applicationName.
         /// </summary>
         /// <param name="usernames">
-        /// A string array of user names to be added to the specified roles. 
+        /// A string array of user names to be added to the specified roles.
         /// </param>
         /// <param name="roleNames">
-        /// A string array of the role names to add the specified user names to. 
+        /// A string array of the role names to add the specified user names to.
         /// </param>
         public override void AddUsersToRoles(string[] usernames, string[] roleNames)
         {
@@ -239,7 +239,7 @@
         /// A string array containing the names of all the users who are members of the specified role for the configured applicationName.
         /// </returns>
         /// <param name="roleName">
-        /// The name of the role to get the list of users for. 
+        /// The name of the role to get the list of users for.
         /// </param>
         public override string[] GetUsersInRole(string roleName)
         {
@@ -356,10 +356,10 @@
         /// Removes the specified user names from the specified roles for the configured applicationName.
         /// </summary>
         /// <param name="usernames">
-        /// A string array of user names to be removed from the specified roles. 
+        /// A string array of user names to be removed from the specified roles.
         /// </param>
         /// <param name="roleNames">
-        /// A string array of role names to remove the specified user names from. 
+        /// A string array of role names to remove the specified user names from.
         /// </param>
         public override void RemoveUsersFromRoles(string[] usernames, string[] roleNames)
         {
@@ -407,7 +407,7 @@
         /// true if the role name already exists in the data source for the configured applicationName; otherwise, false.
         /// </returns>
         /// <param name="roleName">
-        /// The name of the role to search for in the data source. 
+        /// The name of the role to search for in the data source.
         /// </param>
         public override bool RoleExists(string roleName)
         {
@@ -492,10 +492,10 @@
         {
             this.userNames = new List<string>();
 
-            foreach (MembershipUser user in Membership.GetAllUsers())
-            {
-                this.userNames.Add(user.UserName);
-            }
+            // NOTE: In ASP.NET Core, Membership.GetAllUsers() is not available
+            // Users would typically be retrieved through ASP.NET Core Identity UserManager
+            // This method now initializes an empty list which will be populated as users register
+            // or through a different mechanism that interacts with ASP.NET Core Identity
         }
 
         /// <summary>

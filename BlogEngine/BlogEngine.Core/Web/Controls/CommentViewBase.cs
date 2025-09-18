@@ -1,10 +1,10 @@
-﻿namespace BlogEngine.Core.Web.Controls
+namespace BlogEngine.Core.Web.Controls
 {
-    using System;
-    using System.Globalization;
-    using System.Linq;
-    using System.Text;
-    using System.Web.UI;
+using System;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using Microsoft.AspNetCore.Mvc;
 
     /// <summary>
     /// Inherit from this class when you are building the
@@ -14,8 +14,14 @@
     /// The class exposes a lot of functionality to the custom
     ///     comment control in the theme folder.
     /// </remarks>
-    public class CommentViewBase : UserControl
+    public class CommentViewBase : ViewComponent
     {
+        /// <summary>
+        /// Gets or sets a value indicating whether the component is visible.
+        /// This property is used for compatibility with older code.
+        /// </summary>
+        public bool Visible { get; set; } = true;
+
         #region Constants and Fields
 
         /// <summary>
@@ -37,7 +43,7 @@
         /// </summary>
         private static readonly Regex LinkRegex =
             new Regex(
-                "((http://|www\\.)([A-Z0-9.-]{1,})\\.[0-9A-Z?;~&#=\\-_\\./]{2,})", 
+                "((http://|www\\.)([A-Z0-9.-]{1,})\\.[0-9A-Z?;~&#=\\-_\\./]{2,})",
                 RegexOptions.Compiled | RegexOptions.IgnoreCase);
 */
 
@@ -70,6 +76,7 @@
                 if (arg.Cancel)
                 {
                     this.Visible = false;
+                    return string.Empty;
                 }
 
                 var body = arg.Body.Replace("\n", "<br />");
@@ -92,44 +99,44 @@
                     var sb = new StringBuilder();
                     sb.AppendFormat(" | <a class=\"email\" href=\"mailto:{0}\">{0}</a>", this.Comment.Email);
                     sb.AppendFormat(
-                        " | <a href=\"http://www.domaintools.com/go/?service=whois&amp;q={0}/\">{0}</a>", 
+                        " | <a href=\"http://www.domaintools.com/go/?service=whois&amp;q={0}/\">{0}</a>",
                         this.Comment.IP);
 
                     if (this.Comment.Comments.Count > 0)
                     {
                         var confirmDelete = string.Format(
-                            CultureInfo.InvariantCulture, 
-                            Utils.Translate("areYouSure"), 
-                            Utils.Translate("delete").ToLowerInvariant(), 
+                            CultureInfo.InvariantCulture,
+                            Utils.Translate("areYouSure"),
+                            Utils.Translate("delete").ToLowerInvariant(),
                             Utils.Translate("theComment"));
                         sb.AppendFormat(
-                            " | <a href=\"javascript:void(0);\" onclick=\"if (confirm('{1}?')) location.href='?deletecomment={0}'\">{2}</a>", 
-                            this.Comment.Id, 
-                            confirmDelete, 
+                            " | <a href=\"javascript:void(0);\" onclick=\"if (confirm('{1}?')) location.href='?deletecomment={0}'\">{2}</a>",
+                            this.Comment.Id,
+                            confirmDelete,
                             Utils.Translate("deleteKeepReplies"));
 
                         var confirmRepliesDelete = string.Format(
-                            CultureInfo.InvariantCulture, 
-                            Utils.Translate("areYouSure"), 
-                            Utils.Translate("delete").ToLowerInvariant(), 
+                            CultureInfo.InvariantCulture,
+                            Utils.Translate("areYouSure"),
+                            Utils.Translate("delete").ToLowerInvariant(),
                             Utils.Translate("theComment"));
                         sb.AppendFormat(
-                            " | <a href=\"javascript:void(0);\" onclick=\"if (confirm('{1}?')) location.href='?deletecommentandchildren={0}'\">{2}</a>", 
-                            this.Comment.Id, 
-                            confirmRepliesDelete, 
+                            " | <a href=\"javascript:void(0);\" onclick=\"if (confirm('{1}?')) location.href='?deletecommentandchildren={0}'\">{2}</a>",
+                            this.Comment.Id,
+                            confirmRepliesDelete,
                             Utils.Translate("deletePlusReplies"));
                     }
                     else
                     {
                         var confirmDelete = string.Format(
-                            CultureInfo.InvariantCulture, 
-                            Utils.Translate("areYouSure"), 
-                            Utils.Translate("delete").ToLowerInvariant(), 
+                            CultureInfo.InvariantCulture,
+                            Utils.Translate("areYouSure"),
+                            Utils.Translate("delete").ToLowerInvariant(),
                             Utils.Translate("theComment"));
                         sb.AppendFormat(
-                            " | <a href=\"javascript:void(0);\" onclick=\"if (confirm('{1}?')) location.href='?deletecomment={0}'\">{2}</a>", 
-                            this.Comment.Id, 
-                            confirmDelete, 
+                            " | <a href=\"javascript:void(0);\" onclick=\"if (confirm('{1}?')) location.href='?deletecomment={0}'\">{2}</a>",
+                            this.Comment.Id,
+                            confirmDelete,
                             Utils.Translate("delete"));
                     }
 

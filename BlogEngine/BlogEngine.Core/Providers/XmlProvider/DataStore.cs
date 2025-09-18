@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   A storage provider for BlogEngine that uses XML files.
 //   <remarks>
@@ -10,12 +10,12 @@
 
 namespace BlogEngine.Core.Providers
 {
-    using System;
-    using System.IO;
-    using System.Web.Hosting;
-    using System.Xml.Serialization;
+using System;
+using System.IO;
+using System.Xml.Serialization;
+using Microsoft.AspNetCore.Hosting;
 
-    using BlogEngine.Core.DataStore;
+using BlogEngine.Core.DataStore;
 
     /// <summary>
     /// A storage provider for BlogEngine that uses XML files.
@@ -131,7 +131,7 @@ namespace BlogEngine.Core.Providers
                     throw new NotSupportedException($"Unknown extension type: {extensionType}");
             }
 
-            string mappedResult = HostingEnvironment.MapPath(result);
+            string mappedResult = MapPath(result);
             if (string.IsNullOrEmpty(mappedResult) && result.StartsWith(BlogConfig.DefaultStorageLocation))
             {
                 // this can only happen in Mono. We'll try again with AppDomain but it will only work if BlogConfig.StorageLocation == "~/App_Data/" (which is the default value)
@@ -163,5 +163,23 @@ namespace BlogEngine.Core.Providers
         }
 
         #endregion
+
+        /// <summary>
+        /// Maps a virtual path to a physical path.
+        /// </summary>
+        /// <param name="path">The path to map.</param>
+        /// <returns>The physical path.</returns>
+        private static string MapPath(string path)
+        {
+            // Remove the virtual directory marker
+            if (path.StartsWith("~/"))
+            {
+                path = path.Substring(2);
+            }
+
+            // Use the current execution directory as base path
+            string basePath = AppDomain.CurrentDomain.BaseDirectory;
+            return Path.Combine(basePath, path.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+        }
     }
 }

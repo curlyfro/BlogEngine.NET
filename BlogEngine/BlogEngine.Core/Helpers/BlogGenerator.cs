@@ -1,11 +1,11 @@
-﻿using BlogEngine.Core.Providers;
+using BlogEngine.Core.Providers;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using System.Web.Hosting;
+using Microsoft.AspNetCore.Hosting;
 
 namespace BlogEngine.Core
 {
@@ -122,7 +122,7 @@ namespace BlogEngine.Core
                 return false;
             }
 
-            if(Directory.Exists(HostingEnvironment.MapPath(Path.Combine(BlogConfig.StorageLocation, "blogs", blogName))))
+            if(Directory.Exists(MapPathInternal(Path.Combine(BlogConfig.StorageLocation, "blogs", blogName))))
             {
                 message = "Blog with this name already exists; Please select different name";
                 return false;
@@ -143,8 +143,8 @@ namespace BlogEngine.Core
         {
             string templateUrl = Path.Combine(BlogConfig.StorageLocation, "blogs", "_new");
             string newBlogUrl = Path.Combine(BlogConfig.StorageLocation, "blogs", blogName);
-            string templateFolderPath = HostingEnvironment.MapPath(templateUrl);
-            string newBlogFolderPath = HostingEnvironment.MapPath(newBlogUrl);
+            string templateFolderPath = MapPathInternal(templateUrl);
+            string newBlogFolderPath = MapPathInternal(newBlogUrl);
             try
             {
 
@@ -225,7 +225,7 @@ namespace BlogEngine.Core
 
                 ReplaceInFile(postFile, "[Title]", postTitle);
                 ReplaceInFile(postFile, "[Slug]", Utils.RemoveIllegalCharacters(postTitle));
-                
+
                 if (BlogGeneratorConfig.PostContent.Contains("{0}") && BlogGeneratorConfig.PostContent.Contains("{1}"))
                 {
                     ReplaceInFile(postFile, "[Post]", string.Format(BlogGeneratorConfig.PostContent, userName,
@@ -247,6 +247,21 @@ namespace BlogEngine.Core
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Internal method to map a virtual path to a physical path
+        /// </summary>
+        /// <param name="path">Virtual path</param>
+        /// <returns>Physical path</returns>
+        private static string MapPathInternal(string path)
+        {
+            // Remove virtual path identifier if present
+            path = path.TrimStart('~', '/');
+
+            // Combine with application root path
+            string rootPath = AppDomain.CurrentDomain.BaseDirectory;
+            return Path.Combine(rootPath, path);
         }
 
         static void ReplaceInFile(string filePath, string searchText, string replaceText)

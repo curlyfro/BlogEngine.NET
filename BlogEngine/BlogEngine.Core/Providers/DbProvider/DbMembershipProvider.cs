@@ -1,10 +1,76 @@
-﻿namespace BlogEngine.Core.Providers
+namespace BlogEngine.Core.Providers
 {
-    using System;
-    using System.Collections.Specialized;
-    using System.Configuration;
-    using System.Configuration.Provider;
-    using System.Web.Security;
+using System;
+using System.Collections.Specialized;
+using System.Configuration;
+using System.Configuration.Provider;
+using Microsoft.AspNetCore.Identity;
+
+    // Define MembershipProvider class as we're no longer referencing System.Web.Security
+    public abstract class MembershipProvider
+    {
+        public virtual string ApplicationName { get; set; }
+        public virtual bool EnablePasswordReset { get; }
+        public virtual bool EnablePasswordRetrieval { get; }
+        public virtual int MaxInvalidPasswordAttempts { get; }
+        public virtual int MinRequiredNonAlphanumericCharacters { get; }
+        public virtual int MinRequiredPasswordLength { get; }
+        public virtual int PasswordAttemptWindow { get; }
+        public virtual string PasswordStrengthRegularExpression { get; }
+        public virtual bool RequiresQuestionAndAnswer { get; }
+        public virtual bool RequiresUniqueEmail { get; }
+        public abstract string Name { get; }
+    }
+
+    // Define MembershipUser class
+    public class MembershipUser
+    {
+        public MembershipUser(string providerName, string username, object providerUserKey, string email,
+            string passwordQuestion, string comment, bool isApproved, bool isLockedOut,
+            DateTime creationDate, DateTime lastLoginDate, DateTime lastActivityDate,
+            DateTime lastPasswordChangedDate, DateTime lastLockoutDate)
+        {
+            ProviderName = providerName;
+            UserName = username;
+            ProviderUserKey = providerUserKey;
+            Email = email;
+        }
+
+        public string ProviderName { get; }
+        public string UserName { get; }
+        public object ProviderUserKey { get; }
+        public string Email { get; set; }
+    }
+
+    // Define MembershipUserCollection class
+    public class MembershipUserCollection : System.Collections.Generic.List<MembershipUser>
+    {
+    }
+
+    // Define MembershipCreateStatus enum
+    public enum MembershipCreateStatus
+    {
+        Success,
+        InvalidUserName,
+        InvalidPassword,
+        InvalidQuestion,
+        InvalidAnswer,
+        InvalidEmail,
+        DuplicateUserName,
+        DuplicateEmail,
+        UserRejected,
+        InvalidProviderUserKey,
+        DuplicateProviderUserKey,
+        ProviderError
+    }
+
+    // Define MembershipPasswordFormat enum
+    public enum MembershipPasswordFormat
+    {
+        Clear = 0,
+        Hashed = 1,
+        Encrypted = 2
+    }
 
     /// <summary>
     /// Generic Db Membership Provider

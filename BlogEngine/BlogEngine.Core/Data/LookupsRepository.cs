@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Contracts;
+using BlogEngine.Core.Data.Contracts;
 using BlogEngine.Core.Data.Models;
 using System;
 using System.Collections.Generic;
@@ -51,9 +51,9 @@ namespace BlogEngine.Core.Data
             items.Add(new SelectOption { OptionName = "Auto", OptionValue = "Auto" });
             items.Add(new SelectOption { OptionName = "English", OptionValue = "en" });
 
-            if (File.Exists(Path.Combine(HttpRuntime.AppDomainAppPath, "PrecompiledApp.config")))
+            if (File.Exists(Path.Combine(AppContext.BaseDirectory, "PrecompiledApp.config")))
             {
-                var precompiledDir = HttpRuntime.BinDirectory;
+                var precompiledDir = AppContext.BaseDirectory;
                 var translations = Directory.GetFiles(
                     precompiledDir, "App_GlobalResources.resources.dll", SearchOption.AllDirectories);
                 foreach (var translation in translations)
@@ -72,7 +72,7 @@ namespace BlogEngine.Core.Data
             }
             else
             {
-                var path = HostingEnvironment.MapPath($"{Utils.ApplicationRelativeWebRoot}App_GlobalResources/");
+                var path = Path.Combine(AppContext.BaseDirectory, "App_GlobalResources/");
                 foreach (var file in Directory.GetFiles(path, "labels.*.resx"))
                 {
                     var index = file.LastIndexOf(Path.DirectorySeparatorChar) + 1;
