@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Query String Expression Builder
 // </summary>
@@ -6,8 +6,31 @@
 
 namespace BlogEngine.Core.Compilation
 {
-    using System.Web;
-    using System.Web.Compilation;
+using System.Web;
+using Microsoft.AspNetCore.SystemWebAdapters;
+
+    // Using custom attribute class definitions since System.Web.Compilation is not available in .NET Core
+    [System.AttributeUsage(System.AttributeTargets.Class)]
+    public sealed class ExpressionPrefixAttribute : System.Attribute
+    {
+        public ExpressionPrefixAttribute(string prefix)
+        {
+            Prefix = prefix;
+        }
+
+        public string Prefix { get; }
+    }
+
+    [System.AttributeUsage(System.AttributeTargets.Class)]
+    public sealed class ExpressionEditorAttribute : System.Attribute
+    {
+        public ExpressionEditorAttribute(string editorTypeName)
+        {
+            EditorTypeName = editorTypeName;
+        }
+
+        public string EditorTypeName { get; }
+    }
 
     /// <summary>
     /// Query String Expression Builder

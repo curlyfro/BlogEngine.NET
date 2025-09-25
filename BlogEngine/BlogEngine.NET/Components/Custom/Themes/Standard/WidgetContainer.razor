@@ -1,0 +1,65 @@
+@namespace BlogEngine.NET.Components.Custom.Themes.Standard.WidgetContainer
+
+@using Microsoft.Extensions.Logging
+@inject ILogger<WidgetContainer> Logger
+
+<div class="widget @Widget.Name.Replace(" ", String.Empty).ToLowerInvariant()" id="widget@(Widget.WidgetId)">
+    @if (!Widget.ShowTitle)
+    {
+        @((MarkupString)AdminLinks)
+    }
+    @if (Widget.ShowTitle)
+    {
+        <h4 class="widget-header">
+            @Widget.Title
+            <span class="float-right">@((MarkupString)AdminLinks)</span>
+        </h4>
+    }
+    <div class="widget-content">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public WidgetModel Widget { get; set; }
+
+    [Parameter]
+    public RenderFragment ChildContent { get; set; }
+
+    public string AdminLinks { get; private set; } = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            // Generate admin links based on widget properties
+            // This would need to be implemented based on the original functionality
+            GenerateAdminLinks();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error initializing widget container");
+        }
+    }
+
+    private void GenerateAdminLinks()
+    {
+        // Implementation would depend on the original code-behind
+        // This is a placeholder for the admin links generation logic
+        if (Widget != null)
+        {
+            // Example implementation:
+            // AdminLinks = $"<a href=\"/admin/editwidget/{Widget.WidgetId}\">Edit</a>";
+        }
+    }
+
+    // Widget class definition - this would need to be adjusted based on the actual Widget class implementation
+    public class WidgetModel
+    {
+        public int WidgetId { get; set; }
+        public string Name { get; set; }
+        public string Title { get; set; }
+        public bool ShowTitle { get; set; }
+    }
+}

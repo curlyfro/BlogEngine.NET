@@ -4,9 +4,9 @@
     var settings = Common.GetSettings(widgetId);
     var txt = "<p>Type here...</p>";
 
-    if (IsPost)
+    if (Context.Request.Method == "POST")
     {
-        settings["content"] = Request.Unvalidated.Form["txtContent"];
+        settings["content"] = Context.Request.Form["txtContent"].ToString();
         Common.SaveSettings(settings, widgetId);
     }
     if (settings != null && settings.Count > 0)

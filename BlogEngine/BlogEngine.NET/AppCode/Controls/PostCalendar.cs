@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   The Post Calendar
 // </summary>
@@ -6,17 +6,54 @@
 
 namespace App_Code.Controls
 {
-    using System;
-    using System.IO;
-    using System.Linq;
-    using System.Text;
-    using System.Web;
-    using System.Web.UI;
-    using System.Web.UI.HtmlControls;
-    using System.Web.UI.WebControls;
-    using System.Collections.Generic;
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Web;
+using System.Web.UI;
+using System.Collections.Generic;
+using System.Collections;
+using Microsoft.AspNetCore.Http;
+using HttpContext = System.Web.HttpContext;
 
-    using BlogEngine.Core;
+using BlogEngine.Core;
+
+/// <summary>
+/// HtmlAnchor replacement for .NET Core compatibility
+/// </summary>
+public class HtmlAnchor
+{
+    public string InnerHtml { get; set; }
+    public string HRef { get; set; }
+    public Dictionary<string, string> Attributes { get; set; } = new Dictionary<string, string>();
+}
+
+// Adding CalendarDay implementation for .NET Core compatibility
+public class CalendarDay
+{
+    public DateTime Date { get; set; }
+    public bool IsToday { get; set; }
+    public string DayNumberText { get; set; }
+}
+
+    /// <summary>
+    /// Interface for callback event handling
+    /// </summary>
+    public interface ICallbackEventHandler
+    {
+        /// <summary>
+        /// Returns the results of a callback event that targets a control.
+        /// </summary>
+        /// <returns>The result of the callback.</returns>
+        string GetCallbackResult();
+
+        /// <summary>
+        /// Processes a callback event that targets a control.
+        /// </summary>
+        /// <param name="eventArgument">A string that represents an event argument to pass to the event handler.</param>
+        void RaiseCallbackEvent(string eventArgument);
+    }
 
     /// <summary>
     /// The Post Calendar
@@ -26,9 +63,37 @@ namespace App_Code.Controls
         #region Constants and Fields
 
         /// <summary>
+        /// Gets or sets the Page instance
+        /// </summary>
+        public Page Page { get; set; } = new Page();
+
+        /// <summary>
+        /// Gets or sets the HttpContext
+        /// </summary>
+        public HttpContext Context { get; set; }
+
+        /// <summary>
+        /// Dictionary to store HTML attributes
+        /// </summary>
+        public Dictionary<string, string> Attributes { get; set; } = new Dictionary<string, string>();
+
+        /// <summary>
         /// The callback.
         /// </summary>
         private string callback;
+
+        /// <summary>
+        /// ViewState dictionary for persisting values
+        /// </summary>
+        private Hashtable viewState = new Hashtable();
+
+        /// <summary>
+        /// Gets the view state.
+        /// </summary>
+        protected Hashtable ViewState
+        {
+            get { return viewState; }
+        }
 
         #endregion
 
@@ -47,6 +112,70 @@ namespace App_Code.Controls
             set
             {
                 this.ViewState["ShowPostTitles"] = value;
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets the visible date of the calendar.
+        /// </summary>
+        public DateTime VisibleDate
+        {
+            get
+            {
+                return (DateTime)(this.ViewState["VisibleDate"] ?? DateTime.Now);
+            }
+
+            set
+            {
+                this.ViewState["VisibleDate"] = value;
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether ShowTitle.
+        /// </summary>
+        public bool ShowTitle
+        {
+            get
+            {
+                return (bool)(this.ViewState["ShowTitle"] ?? default(bool));
+            }
+
+            set
+            {
+                this.ViewState["ShowTitle"] = value;
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets the text for the previous month navigation button.
+        /// </summary>
+        public string PrevMonthText
+        {
+            get
+            {
+                return (string)(this.ViewState["PrevMonthText"] ?? "←");
+            }
+
+            set
+            {
+                this.ViewState["PrevMonthText"] = value;
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets the text for the next month navigation button.
+        /// </summary>
+        public string NextMonthText
+        {
+            get
+            {
+                return (string)(this.ViewState["NextMonthText"] ?? "→");
+            }
+
+            set
+            {
+                this.ViewState["NextMonthText"] = value;
             }
         }
 
@@ -97,7 +226,7 @@ namespace App_Code.Controls
         /// </summary>
         /// <param name="cell">A <see cref="T:System.Web.UI.WebControls.TableCell"/> that contains information about the cell to render.</param>
         /// <param name="day">A <see cref="T:System.Web.UI.WebControls.CalendarDay"/> that contains information about the day to render.</param>
-		protected override void OnDayRender(TableCell cell, CalendarDay day)
+        protected override void OnDayRender(TableCell cell, CalendarDay day)
 		{
 			if (day.IsToday)
 			{
@@ -110,25 +239,19 @@ namespace App_Code.Controls
 				cell.Controls.Clear();
 				if (this.ShowPostTitles)
 				{
-					cell.Controls.Add(new LiteralControl(day.DayNumberText));
-					foreach (var a in
-						list.Where(post => post.IsVisible).Select(post => new HtmlAnchor { InnerHtml = $"<br /><br />{post.Title}", HRef = post.RelativeOrAbsoluteLink }))
+					cell.Controls.Clear();
+					cell.Text = day.DayNumberText;
+					foreach (var post in list.Where(post => post.IsVisible))
 					{
-						cell.Controls.Add(a);
+						cell.Text += $"<br /><br /><a href=\"{post.RelativeOrAbsoluteLink}\">{post.Title}</a>";
 					}
 				}
 				else
 				{
 					if (list[0].IsVisible)
 					{
-						var a = new HtmlAnchor
-							{
-								InnerHtml = day.DayNumberText,
-								HRef =
-							        $"{Utils.RelativeOrAbsoluteWebRoot}{date.Year}/{date.Month.ToString("00")}/{date.Day.ToString("00")}/default{BlogConfig.FileExtension}"
-							};
-						a.Attributes["class"] = "exist";
-						cell.Controls.Add(a);
+						var url = $"{Utils.RelativeOrAbsoluteWebRoot}{date.Year}/{date.Month.ToString("00")}/{date.Day.ToString("00")}/default{BlogConfig.FileExtension}";
+						cell.Text = $"<a href=\"{url}\" class=\"exist\">{day.DayNumberText}</a>";
 					}
 					else
 					{
@@ -164,7 +287,7 @@ namespace App_Code.Controls
                 this.VisibleDate = DateTime.Now;
             }
 
-            if (!this.Page.IsPostBack && this.Context.Request.QueryString["date"] != null)
+            if (!this.Page.IsPostBack && this.Context != null && this.Context.Request.QueryString["date"] != null)
             {
                 DateTime date;
                 if (DateTime.TryParse(this.Context.Request.QueryString["date"], out date))

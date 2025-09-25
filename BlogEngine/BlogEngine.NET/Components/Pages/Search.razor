@@ -1,0 +1,266 @@
+@namespace BlogEngine.NET.Components.Pages.Search
+
+@page "/search"
+@using BlogEngine.Core
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.Extensions.Logging
+@using System.Text.RegularExpressions
+@using Microsoft.AspNetCore.WebUtilities
+@using System.Net
+@using System.Xml
+@rendermode InteractiveServer
+@inject NavigationManager NavigationManager
+@inject ILogger<Search> Logger
+
+<div class="searchpage post search-page page-global">
+    <h2 class="page-global-title">@h1HeadlineText</h2>
+    <div id="searchpage" class="search-page-searchbox clearfix">
+        <input type="text" name="q" id="q" @bind="searchTerm" @onkeypress="HandleKeyPress" />
+        <input type="button" value="@Resources.labels.search" class="btn btn-primary" @onclick="SearchPage" />
+        @if (BlogSettings.Instance.EnableCommentSearch && BlogSettings.Instance.ShowIncludeCommentsOption)
+        {
+            <input type="checkbox" name="comment" id="comment" @bind="includeComments" />
+            <label for="comment">@BlogSettings.Instance.SearchCommentLabelText</label>
+        }
+    </div>
+
+    @foreach (var item in searchResults)
+    {
+        <div class="searchresult">
+            <a href="@item.AbsoluteLink">@item.Title</a>
+            <span class="text">@((MarkupString)GetContent(item.Description, item.Content))</span>
+            <span class="type">@((MarkupString)GetTypeText(item))</span>
+            <span class="url">@ShortenUrl(item.AbsoluteLink.ToString())</span>
+        </div>
+    }
+
+    @if (totalPages > 1)
+    {
+        <ul class="paging">
+            @for (int i = 0; i < totalPages; i++)
+            {
+                var pageNumber = i + 1;
+                <li class="@(currentPage == i ? "active" : "")">
+                    <a href="@GetPageUrl(pageNumber)">@pageNumber</a>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    private const int PAGE_SIZE = 20;
+    private string searchTerm = "";
+    private bool includeComments = false;
+    private List<IPublishable> allResults = new List<IPublishable>();
+    private List<IPublishable> searchResults = new List<IPublishable>();
+    private string h1HeadlineText = Resources.labels.search;
+    private int currentPage = 0;
+    private int totalPages = 0;
+
+    protected override void OnInitialized()
+    {
+        var uri = NavigationManager.ToAbsoluteUri(NavigationManager.Uri);
+
+        if (QueryHelpers.ParseQuery(uri.Query).TryGetValue("q", out var queryValue))
+        {
+            searchTerm = queryValue;
+
+            if (QueryHelpers.ParseQuery(uri.Query).TryGetValue("comment", out var commentValue))
+            {
+                includeComments = commentValue == "true";
+            }
+
+            if (QueryHelpers.ParseQuery(uri.Query).TryGetValue("page", out var pageValue))
+            {
+                if (int.TryParse(pageValue, out int page) && page > 0)
+                {
+                    currentPage = page - 1;
+                }
+            }
+
+            PerformSearch();
+        }
+    }
+
+    private void HandleKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            SearchPage();
+        }
+    }
+
+    private void SearchPage()
+    {
+        string comment = includeComments ? "&comment=true" : "";
+        NavigationManager.NavigateTo($"search?q={Uri.EscapeDataString(searchTerm)}{comment}");
+    }
+
+    private void PerformSearch()
+    {
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            var encodedTerm = WebUtility.HtmlEncode(searchTerm);
+            h1HeadlineText = $"{Resources.labels.searchResultsFor} '{encodedTerm}'";
+
+            Uri url;
+            if (!Uri.TryCreate(searchTerm, UriKind.Absolute, out url))
+            {
+                allResults = BlogEngine.Core.Search.Hits(searchTerm, includeComments);
+                BindSearchResult();
+            }
+            else
+            {
+                SearchByApml(url);
+            }
+        }
+        else
+        {
+            h1HeadlineText = Resources.labels.search;
+        }
+    }
+
+    private void SearchByApml(Uri url)
+    {
+        allResults = new List<IPublishable>();
+        try
+        {
+            Dictionary<Uri, XmlDocument> docs = Utils.FindSemanticDocuments(url, "apml");
+            if (docs.Count > 0)
+            {
+                foreach (Uri key in docs.Keys)
+                {
+                    allResults = BlogEngine.Core.Search.ApmlMatches(docs[key], 30);
+                    h1HeadlineText = $"APML matches for '{WebUtility.HtmlEncode(key.ToString())}'";
+                    break;
+                }
+            }
+            else
+            {
+                h1HeadlineText = $"APML matches for '{WebUtility.HtmlEncode(searchTerm)}'";
+            }
+        }
+        catch
+        {
+            // Silent catch
+        }
+
+        BindSearchResult();
+    }
+
+    private void BindSearchResult()
+    {
+        int start = PAGE_SIZE * currentPage;
+
+        if (start <= allResults.Count - 1)
+        {
+            int size = PAGE_SIZE;
+            if (start + size > allResults.Count)
+            {
+                size = allResults.Count - start;
+            }
+
+            searchResults = allResults.GetRange(start, size);
+            totalPages = (int)Math.Ceiling((decimal)allResults.Count / (decimal)PAGE_SIZE);
+        }
+        else
+        {
+            searchResults = new List<IPublishable>();
+        }
+    }
+
+    private string GetTypeText(IPublishable item)
+    {
+        string type = "<strong>" + Resources.labels.type + "</strong>: {0}";
+        string categories = "<strong>" + Resources.labels.categories + "</strong> : {0}";
+        string tags = "<strong>" + Resources.labels.tags + "</strong> : {0}";
+        string keywords = "<strong>" + Resources.labels.keywords + "</strong> : {0}    ";
+
+        if (item is Comment)
+        {
+            return string.Format(type, Resources.labels.comment);
+        }
+        else if (item is Post post)
+        {
+            string text = string.Format(type, Resources.labels.post);
+            if (post.Categories.Count > 0)
+            {
+                string cat = string.Empty;
+                foreach (Category category in post.Categories)
+                {
+                    cat += category.Title + ", ";
+                }
+
+                text += "<br />" + string.Format(categories, cat.Substring(0, cat.Length - 2));
+            }
+
+            if (post.Tags.Count > 0)
+            {
+                string t = string.Empty;
+                foreach (string tag in post.Tags)
+                {
+                    t += tag + ", ";
+                }
+
+                text += "<br />" + string.Format(tags, t.Substring(0, t.Length - 2));
+            }
+
+            return text;
+        }
+        else if (item is BlogEngine.Core.Page page)
+        {
+            string text = string.Format(type, Resources.labels.page);
+
+            if (!string.IsNullOrEmpty(page.Keywords))
+            {
+                text += "<br />" + string.Format(keywords, page.Keywords);
+            }
+
+            return text;
+        }
+
+        return string.Empty;
+    }
+
+    private string GetPageUrl(int page)
+    {
+        string comment = includeComments ? "&comment=true" : "";
+        return $"search?q={Uri.EscapeDataString(searchTerm)}{comment}&page={page}";
+    }
+
+    /// <summary>
+    /// Removes the comment anchor from the URL
+    /// </summary>
+    private string ShortenUrl(string uri)
+    {
+        if (!uri.Contains("#"))
+            return uri;
+
+        int index = uri.IndexOf("#");
+        return uri.Substring(0, index);
+    }
+
+    /// <summary>
+    /// Shortens the content to fit to a search result
+    /// </summary>
+    private string GetContent(string description, string content)
+    {
+        string text = string.Empty;
+        if (!string.IsNullOrEmpty(description))
+        {
+            text = description;
+        }
+        else
+        {
+            text = Utils.StripHtml(content);
+            if (text.Length > 200)
+            {
+                text = text.Substring(0, 200) + " ...";
+            }
+            text = "\"" + text.Trim() + "\"";
+        }
+
+        return text;
+    }
+}

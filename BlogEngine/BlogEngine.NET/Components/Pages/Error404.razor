@@ -1,0 +1,193 @@
+@namespace BlogEngine.NET.Components.Pages.Error404
+
+@page "/error404"
+@inject NavigationManager NavigationManager
+@inject ILogger<Error404> Logger
+@rendermode InteractiveServer
+
+<div class="post error404 page-global">
+    <h2 class="page-global-title">Ooops! I can't find the page you're looking for</h2>
+    <div id="divSearchEngine" class="search" style="display: @(ShowSearchEngine ? "block" : "none")">
+        <p>
+            You did a search on <strong><a href="@UrlReferrer">@UrlReferrerHost</a></strong>
+            for <strong>@SearchTerm</strong>. However, their index seems to be out of date.
+        </p>
+        <h2>All is not lost!</h2>
+        <p>I think that the following pages on my site will be able to help you:</p>
+        <div class="searchresults">
+            @((MarkupString)SearchResults)
+        </div>
+    </div>
+    <div id="divExternalReferrer" style="display: @(ShowExternalReferrer ? "block" : "none")">
+        <p>
+            You were incorrectly referred to this page by:
+            <a href="javascript:history.go(-1)">@UrlReferrerHost</a>
+        </p>
+        <p>I suggest you try one of the links below:</p>
+        <ul>
+            <li><a href="archive@(BlogEngine.Core.BlogConfig.FileExtension)">@Resources.labels.archive</a></li>
+            <li><a href="@(BlogEngine.Core.Utils.RelativeWebRoot)">Home page</a></li>
+        </ul>
+        <p>You can also try to <a href="@(BlogEngine.Core.Utils.RelativeWebRoot)search">search for the page you were looking for</a>.</p>
+        <p>I'm sorry for the inconvenience</p>
+    </div>
+    <div id="divInternalReferrer" style="display: @(ShowInternalReferrer ? "block" : "none")">
+        <p>
+            This one's down to me! Please accept my apologies for this - I'll see to it
+            that the developer responsible for this broken link is given 20 lashes
+            (but only after he or she has fixed this problem).
+        </p>
+        <p>You can also try to <a href="@(BlogEngine.Core.Utils.RelativeWebRoot)search">search for the page you were looking for</a>.</p>
+        <br /><br />
+    </div>
+    <div id="divDirectHit" style="display: @(ShowDirectHit ? "block" : "none")">
+        <p>You might find one of the following links useful:</p>
+        <ul>
+            @((MarkupString)DirectHitSearchResults)
+            <li><a href="archive@(BlogEngine.Core.BlogConfig.FileExtension)">@Resources.labels.archive</a></li>
+            <li><a href="@(BlogEngine.Core.Utils.RelativeWebRoot)">Home page</a></li>
+        </ul>
+        <p>You can also try to <a href="@(BlogEngine.Core.Utils.RelativeWebRoot)search">search for the page you were looking for</a>.</p>
+        <hr />
+        <p><strong>You may not be able to find the page you were after because of:</strong></p>
+        <ol type="a">
+            <li>An <strong>out-of-date bookmark/favorite</strong></li>
+            <li>A search engine that has an <strong>out-of-date listing for us</strong></li>
+            <li>A <strong>miss-typed address</strong></li>
+        </ol>
+    </div>
+</div>
+
+@code {
+    [Inject]
+    private HttpContext HttpContext { get; set; }
+
+    private bool ShowSearchEngine { get; set; } = false;
+    private bool ShowExternalReferrer { get; set; } = false;
+    private bool ShowInternalReferrer { get; set; } = false;
+    private bool ShowDirectHit { get; set; } = false;
+    private string SearchResults { get; set; } = string.Empty;
+    private string DirectHitSearchResults { get; set; } = string.Empty;
+    private string UrlReferrer { get; set; } = string.Empty;
+    private string UrlReferrerHost { get; set; } = string.Empty;
+    protected string SearchTerm { get; set; } = string.Empty;
+    private RequestDelegate _next = null;
+
+    protected override void OnInitialized()
+    {
+        // Set HTTP status code to 404
+        HttpContext.Response.StatusCode = 404;
+
+        var request = HttpContext.Request;
+        var queryString = request.Query;
+        var url = NavigationManager.Uri;
+        var referrer = request.Headers["Referer"].ToString();
+        Uri referrerUri = null;
+
+        if (!string.IsNullOrEmpty(referrer))
+        {
+            referrerUri = new Uri(referrer);
+            UrlReferrer = referrer;
+            UrlReferrerHost = referrerUri.Host;
+        }
+
+        if (queryString.ContainsKey("aspxerrorpath") && queryString["aspxerrorpath"].ToString().Contains("/post/"))
+        {
+            DirectHitSearch();
+            ShowDirectHit = true;
+        }
+        else if (string.IsNullOrEmpty(referrer))
+        {
+            ShowDirectHit = true;
+        }
+        else if (referrerUri != null && referrerUri.Host == new Uri(url).Host)
+        {
+            ShowInternalReferrer = true;
+        }
+        else if (GetSearchKey() != string.Empty)
+        {
+            SearchTerm = GetSearchTerm(GetSearchKey());
+            BindSearchResult();
+            ShowSearchEngine = true;
+        }
+        else if (!string.IsNullOrEmpty(referrer))
+        {
+            ShowExternalReferrer = true;
+        }
+    }
+
+    private void DirectHitSearch()
+    {
+        string from = HttpContext.Request.Query["aspxerrorpath"].ToString();
+        int index = from.LastIndexOf("/") + 1;
+        string title = from.Substring(index).Replace(".aspx", string.Empty).Replace("-", " ");
+
+        List<IPublishable> items = Search.Hits(title, false);
+        if (items.Count > 0)
+        {
+            DirectHitSearchResults = $"<li><a href=\"{items[0].RelativeLink}\">{items[0].Title}</a></li>";
+        }
+    }
+
+    private void BindSearchResult()
+    {
+        List<IPublishable> items = Search.Hits(SearchTerm, false);
+        int max = 1;
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+
+        foreach (IPublishable item in items)
+        {
+            sb.AppendFormat("<a href=\"{0}\">{1}</a>", item.RelativeLink.ToString(), item.Title);
+
+            if (!string.IsNullOrEmpty(item.Description))
+            {
+                sb.AppendFormat("<br /><span>{0}</span>", item.Description);
+            }
+
+            sb.Append("<br />");
+            max++;
+            if (max == 3)
+                break;
+        }
+
+        SearchResults = sb.ToString();
+    }
+
+    private string GetSearchKey()
+    {
+        if (string.IsNullOrEmpty(UrlReferrerHost))
+            return string.Empty;
+
+        string referrer = UrlReferrerHost.ToLowerInvariant();
+        if (referrer.Contains("google.") && referrer.Contains("q="))
+            return "q=";
+
+        if (referrer.Contains("yahoo.") && referrer.Contains("p="))
+            return "p=";
+
+        if (referrer.Contains("q="))
+            return "q=";
+
+        return string.Empty;
+    }
+
+    /// <summary>
+    /// Retrieves the search term from the specified referrer string.
+    /// </summary>
+    private string GetSearchTerm(string key)
+    {
+        string referrer = UrlReferrer;
+        int start = referrer.IndexOf(key) + key.Length;
+        int stop = referrer.IndexOf("&", start);
+        if (stop == -1)
+            stop = referrer.Length;
+
+        string term = referrer.Substring(start, stop - start);
+        return term.Replace("+", " ");
+    }
+
+    public Error404(RequestDelegate next)
+    {
+        _next = next;
+    }
+}

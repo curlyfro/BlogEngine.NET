@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2007 Adrian Godong, Ben Maurer
+// Copyright (c) 2007 Adrian Godong, Ben Maurer
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
 // in the Software without restriction, including without limitation the rights
@@ -19,16 +19,17 @@
 
 namespace App_Code.Controls
 {
-    using System;
-    using System.Web;
-    using System.Web.Caching;
-    using System.Web.UI;
-    using System.Web.UI.WebControls;
+using System;
+using System.Web;
+using System.Web.Caching;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using Microsoft.AspNetCore.Http;
 
-    using BlogEngine.Core;
-    using BlogEngine.Core.Web.Extensions;
+using BlogEngine.Core;
+using BlogEngine.Core.Web.Extensions;
 
-    using Recaptcha;
+using Recaptcha;
 
     /// <summary>
     /// The recaptcha control.
@@ -181,6 +182,11 @@ namespace App_Code.Controls
         public string Language { get; set; }
 
         /// <summary>
+        ///     Gets or sets TabIndex.
+        /// </summary>
+        public int TabIndex { get; set; }
+
+        /// <summary>
         ///     Gets or sets UserUniqueIdentifier.
         /// </summary>
         public string UserUniqueIdentifier { get; set; }
@@ -207,12 +213,12 @@ namespace App_Code.Controls
                 else
                 {
                     Blog.CurrentInstance.Cache.Add(
-                        $"{UserUniqueIdentifier}PageLoadTime", 
-                        value, 
-                        null, 
-                        Cache.NoAbsoluteExpiration, 
-                        new TimeSpan(1, 0, 0), 
-                        CacheItemPriority.Low, 
+                        $"{UserUniqueIdentifier}PageLoadTime",
+                        value,
+                        null,
+                        Cache.NoAbsoluteExpiration,
+                        new TimeSpan(1, 0, 0),
+                        CacheItemPriority.Low,
                         null);
                 }
             }
@@ -241,12 +247,12 @@ namespace App_Code.Controls
                 else
                 {
                     Blog.CurrentInstance.Cache.Add(
-                        $"{UserUniqueIdentifier}RecaptchaAttempts", 
-                        value, 
-                        null, 
-                        Cache.NoAbsoluteExpiration, 
-                        new TimeSpan(0, 15, 0), 
-                        CacheItemPriority.Low, 
+                        $"{UserUniqueIdentifier}RecaptchaAttempts",
+                        value,
+                        null,
+                        Cache.NoAbsoluteExpiration,
+                        new TimeSpan(0, 15, 0),
+                        CacheItemPriority.Low,
                         null);
                 }
             }
@@ -278,12 +284,12 @@ namespace App_Code.Controls
                 else
                 {
                     Blog.CurrentInstance.Cache.Add(
-                        $"{UserUniqueIdentifier}RecaptchaChallengeValue", 
-                        value, 
-                        null, 
-                        Cache.NoAbsoluteExpiration, 
-                        new TimeSpan(0, 1, 0), 
-                        CacheItemPriority.NotRemovable, 
+                        $"{UserUniqueIdentifier}RecaptchaChallengeValue",
+                        value,
+                        null,
+                        Cache.NoAbsoluteExpiration,
+                        new TimeSpan(0, 1, 0),
+                        CacheItemPriority.NotRemovable,
                         null);
                 }
             }
@@ -314,12 +320,12 @@ namespace App_Code.Controls
                 else
                 {
                     Blog.CurrentInstance.Cache.Add(
-                        $"{UserUniqueIdentifier}RecaptchaRenderTime", 
-                        value, 
-                        null, 
-                        Cache.NoAbsoluteExpiration, 
-                        new TimeSpan(1, 0, 0), 
-                        CacheItemPriority.Low, 
+                        $"{UserUniqueIdentifier}RecaptchaRenderTime",
+                        value,
+                        null,
+                        Cache.NoAbsoluteExpiration,
+                        new TimeSpan(1, 0, 0),
+                        CacheItemPriority.Low,
                         null);
                 }
             }
@@ -351,12 +357,12 @@ namespace App_Code.Controls
                 else
                 {
                     Blog.CurrentInstance.Cache.Add(
-                        $"{UserUniqueIdentifier}RecaptchaResponseValue", 
-                        value, 
-                        null, 
-                        Cache.NoAbsoluteExpiration, 
-                        new TimeSpan(0, 1, 0), 
-                        CacheItemPriority.NotRemovable, 
+                        $"{UserUniqueIdentifier}RecaptchaResponseValue",
+                        value,
+                        null,
+                        Cache.NoAbsoluteExpiration,
+                        new TimeSpan(0, 1, 0),
+                        CacheItemPriority.NotRemovable,
                         null);
                 }
             }
@@ -383,13 +389,13 @@ namespace App_Code.Controls
 
             var logItem = new RecaptchaLogItem
                 {
-                    Response = this.RecaptchaResponseValue, 
-                    Challenge = this.RecaptchaChallengeValue, 
-                    CommentId = comment.Id, 
-                    Enabled = this.RecaptchaEnabled, 
-                    Necessary = this.RecaptchaNecessary, 
-                    NumberOfAttempts = this.RecaptchaAttempts, 
-                    TimeToComment = DateTime.Now.Subtract(this.PageLoadTime).TotalSeconds, 
+                    Response = this.RecaptchaResponseValue,
+                    Challenge = this.RecaptchaChallengeValue,
+                    CommentId = comment.Id,
+                    Enabled = this.RecaptchaEnabled,
+                    Necessary = this.RecaptchaNecessary,
+                    NumberOfAttempts = this.RecaptchaAttempts,
+                    TimeToComment = DateTime.Now.Subtract(this.PageLoadTime).TotalSeconds,
                     TimeToSolveCapcha = DateTime.Now.Subtract(this.RecaptchaRenderTime).TotalSeconds
                 };
             log.Add(logItem);
@@ -451,13 +457,15 @@ namespace App_Code.Controls
             {
                 var validator = new RecaptchaValidator
                     {
-                       PrivateKey = this.privateKey, RemoteIP = Utils.GetClientIP() 
+                       PrivateKey = this.privateKey, RemoteIP = Utils.GetClientIP()
                     };
                 if (String.IsNullOrEmpty(this.RecaptchaChallengeValue) &&
                     String.IsNullOrEmpty(this.RecaptchaResponseValue))
                 {
-                    validator.Challenge = this.Context.Request.Form[RecaptchaChallengeField];
-                    validator.Response = this.Context.Request.Form[RecaptchaResponseField];
+                    var httpContextAccessor = new HttpContextAccessor();
+                    var httpContext = httpContextAccessor.HttpContext;
+                    validator.Challenge = httpContext.Request.Form[RecaptchaChallengeField];
+                    validator.Response = httpContext.Request.Form[RecaptchaResponseField];
                 }
                 else
                 {
@@ -520,7 +528,13 @@ namespace App_Code.Controls
         {
             if (this.RecaptchaLoggingEnabled)
             {
-                if (!this.Page.IsCallback)
+                var httpContextAccessor = new HttpContextAccessor();
+                var httpContext = httpContextAccessor.HttpContext;
+                bool isAjaxRequest = httpContext != null &&
+                    (httpContext.Request.Headers["X-Requested-With"] == "XMLHttpRequest" ||
+                     httpContext.Request.Query.ContainsKey("__CALLBACKID"));
+
+                if (!isAjaxRequest)
                 {
                     this.PageLoadTime = DateTime.Now;
                     this.RecaptchaAttempts = 0;
@@ -559,17 +573,17 @@ namespace App_Code.Controls
             output.RenderBeginTag("script");
             output.RenderEndTag();
 
-            output.AddAttribute(HtmlTextWriterAttribute.Id, "spnCaptchaIncorrect");
-            output.AddAttribute(HtmlTextWriterAttribute.Style, "color:Red;display:none;");
+            output.AddAttribute("id", "spnCaptchaIncorrect");
+            output.AddAttribute("style", "color:Red;display:none;");
             output.RenderBeginTag("span");
             output.WriteLine("The captcha text was not valid. Please try again.");
             output.RenderEndTag();
 
-            output.AddAttribute(HtmlTextWriterAttribute.Id, "recaptcha_placeholder");
+            output.AddAttribute("id", "recaptcha_placeholder");
             output.RenderBeginTag(HtmlTextWriterTag.Div);
             output.RenderEndTag();
 
-            output.AddAttribute(HtmlTextWriterAttribute.Type, "text/javascript");
+            output.AddAttribute("type", "text/javascript");
             output.RenderBeginTag(HtmlTextWriterTag.Script);
             output.WriteLine("function showRecaptcha() {");
             output.WriteLine("Recaptcha.create('{0}', 'recaptcha_placeholder', {{", this.publicKey);

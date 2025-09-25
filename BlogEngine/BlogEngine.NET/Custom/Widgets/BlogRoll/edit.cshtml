@@ -4,20 +4,26 @@
     if (Request.HttpMethod == "HEAD") { return; }
     var vm = new BlogEngine.Core.Data.ViewModels.BlogRollVM();
 
-    var id = Request.Form["hdnId"];
-    var action = Request.Form["hdnAction"];
+    var id = Context.Request.Form["hdnId"];
+    var action = Context.Request.Form["hdnAction"];
     var br = new BlogRollItem();
 
     if (IsPost)
     {
+        var formCollection = new NameValueCollection();
+        foreach (var key in Context.Request.Form.Keys)
+        {
+            formCollection[key] = Context.Request.Form[key];
+        }
+
         if (action == "add")
         {
-            vm.Add(Request.Form);
+            vm.Add(formCollection);
             @:<script type="text/javascript">window.parent.toastr.success("Completed");</script>
         }
         else if (action == "update")
         {
-            vm.Update(Request.Form, id);
+            vm.Update(formCollection, id);
             @:<script type="text/javascript">window.parent.toastr.success("Completed");</script>
         }
         else if (action == "delete")
@@ -100,7 +106,7 @@
             </table>
 
             <div class="form-group">
-                @if (!string.IsNullOrEmpty(Request.Form["hdnId"]))
+            @if (!string.IsNullOrEmpty(Context.Request.Form["hdnId"]))
                 {
                     <button type="button" id="btnUpdate" onclick="submitForm('@id', 'update')" name="btnUpdate" class="btn btn-success">
                         <i class="fa fa-check"></i>

@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Includes a reference to a JavaScript.
 //   <remarks>
@@ -25,6 +25,7 @@ namespace App_Code.Controls
     /// </summary>
     public class SearchBox : Control
     {
+        private System.Web.HttpContext Context => System.Web.HttpContext.Current;
 
         #region Public Methods
 

@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Linq Length Expression Builder
 // </summary>
@@ -6,12 +6,18 @@
 
 namespace BlogEngine.Core.Compilation
 {
-    using System;
-    using System.CodeDom;
-    using System.Data.Linq.Mapping;
-    using System.Linq;
-    using System.Web.Compilation;
-    using System.Web.UI;
+using System;
+using System.CodeDom;
+using System.Linq;
+using Microsoft.AspNetCore.Razor.Hosting;
+using System.Reflection;
+
+    // Replacement for System.Data.Linq.Mapping.ColumnAttribute
+    [AttributeUsage(AttributeTargets.Property)]
+    internal class ColumnAttribute : Attribute
+    {
+        public string DbType { get; set; }
+    }
 
     /// <summary>
     /// Linq Length Expression Builder
@@ -147,13 +153,27 @@ namespace BlogEngine.Core.Compilation
         /// </returns>
         private static int PropertyLength(string typeName, string propertyName)
         {
-            var attribute =
-                (ColumnAttribute)
-                BuildManager.GetType(typeName, true).GetProperty(propertyName).GetCustomAttributes(
-                    typeof(ColumnAttribute), false).Single();
-                
-                // <-- look, I just had to use a tiny bit of LINQ in this code!
-            return int.Parse(BetweenFirst(attribute.DbType, "char(", ")"));
+            var type = Type.GetType(typeName, true);
+            var property = type?.GetProperty(propertyName);
+            var attributes = property.GetCustomAttributes(false);
+            var attribute = attributes.FirstOrDefault(a => a.GetType().Name == "ColumnAttribute");
+
+            if (attribute == null)
+            {
+                return 50; // Default length if no attribute is found
+            }
+
+            // Use reflection to get the DbType property value
+            var dbTypeProperty = attribute.GetType().GetProperty("DbType");
+            var dbTypeValue = dbTypeProperty?.GetValue(attribute) as string;
+
+            if (string.IsNullOrEmpty(dbTypeValue))
+            {
+                return 50; // Default length if DbType is not specified
+            }
+
+            // <-- look, I just had to use a tiny bit of LINQ in this code!
+            return int.Parse(BetweenFirst(dbTypeValue, "char(", ")"));
         }
 
         #endregion

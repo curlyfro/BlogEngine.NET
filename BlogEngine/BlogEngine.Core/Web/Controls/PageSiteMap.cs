@@ -1,13 +1,37 @@
-﻿namespace BlogEngine.Core.Web.Controls
+namespace BlogEngine.Core.Web.Controls
 {
-    using System;
-    using System.Linq;
-    using System.Web;
+using System;
+using System.Linq;
+using System.Web;
+using System.Collections.Generic;
 
     /// <summary>
     /// A site map provider for the Pages in BlogEngine.
     /// </summary>
-    public class PageSiteMap : SiteMapProvider
+    public class SiteMapNode
+    {
+        public SiteMapNode(PageSiteMap provider, string key, string url, string title, string description = null)
+        {
+            Provider = provider;
+            Key = key;
+            Url = url;
+            Title = title;
+            Description = description;
+        }
+
+        public PageSiteMap Provider { get; }
+        public string Key { get; }
+        public string Url { get; }
+        public string Title { get; }
+        public string Description { get; }
+    }
+
+    public class SiteMapNodeCollection : List<SiteMapNode> { }
+
+    /// <summary>
+    /// A site map provider for the Pages in BlogEngine.
+    /// </summary>
+    public class PageSiteMap
     {
         #region Public Methods
 
@@ -47,7 +71,7 @@
         /// <returns>
         /// A read-only <see cref="T:System.Web.SiteMapNodeCollection"></see> that contains the immediate child nodes of the specified <see cref="T:System.Web.SiteMapNode"></see>; otherwise, null or an empty collection, if no child nodes exist.
         /// </returns>
-        public override SiteMapNodeCollection GetChildNodes(SiteMapNode node)
+        public SiteMapNodeCollection GetChildNodes(SiteMapNode node)
         {
             var col = new SiteMapNodeCollection();
             var id = new Guid(node.Key);
@@ -68,7 +92,7 @@
         /// <returns>
         /// A <see cref="T:System.Web.SiteMapNode"></see> that represents the parent of node; otherwise, null, if the <see cref="T:System.Web.SiteMapNode"></see> has no parent or security trimming is enabled and the parent node is not accessible to the current user.
         /// </returns>
-        public override SiteMapNode GetParentNode(SiteMapNode node)
+        public SiteMapNode GetParentNode(SiteMapNode node)
         {
             var id = new Guid(node.Key);
             var parentId = Page.GetPage(id).Parent;
@@ -95,7 +119,7 @@
         /// <returns>
         /// A <see cref="T:System.Web.SiteMapNode"></see> that represents the root node of the set of nodes that the current provider manages.
         /// </returns>
-        protected override SiteMapNode GetRootNodeCore()
+        protected SiteMapNode GetRootNodeCore()
         {
             var page = Page.GetFrontPage();
             return page != null ? new SiteMapNode(this, page.Id.ToString(), page.RelativeLink, page.Title) : new SiteMapNode(this, Guid.Empty.ToString(), "~/", "Home");

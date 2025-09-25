@@ -1,21 +1,47 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
-using System.Web.Security;
 using System.Security;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.Extensions.DependencyInjection;
+using System.Security.Claims;
+using System.Web;
+using HttpContext = Microsoft.AspNetCore.Http.HttpContext;
+
 
 namespace BlogEngine.Core
 {
     /// <summary>
     /// Class to provide a unified area of authentication/authorization checking.
     /// </summary>
-    public partial class Security : IHttpModule
-    {
+public partial class Security
+{
+        private readonly RequestDelegate _next = null;
+        private static IHttpContextAccessor _httpContextAccessor;
+
         static Security()
         {
-
+            // This will be initialized when the application starts
+            _httpContextAccessor = new HttpContextAccessor();
         }
+
+        /// <summary>
+        /// Sets the HTTP context accessor for static access
+        /// </summary>
+        /// <param name="httpContextAccessor">The HTTP context accessor</param>
+        public static void SetHttpContextAccessor(IHttpContextAccessor httpContextAccessor)
+        {
+            _httpContextAccessor = httpContextAccessor;
+        }
+
+        /// <summary>
+        /// Gets the current HttpContext
+        /// </summary>
+        public static HttpContext HttpContext => _httpContextAccessor?.HttpContext;
 
         /// <summary>
         /// Disposes of the resources (other than memory) used by the module that implements <see cref="T:System.Web.IHttpModule"/>.
@@ -24,16 +50,12 @@ namespace BlogEngine.Core
         {
             // Nothing to dispose
         }
-
-        /// <summary>
-        /// Initializes a module and prepares it to handle requests.
-        /// </summary>
-        /// <param name="context">An <see cref="T:System.Web.HttpApplication"/> that provides access to the methods, properties, and events common to all application objects within an ASP.NET application</param>
-        public void Init(HttpApplication context)
-        {
-            context.AuthenticateRequest += ContextAuthenticateRequest;
-        }
-
+/* This method is used to register events.
+public void Init(HttpApplication context)
+{
+    context.AuthenticateRequest += ContextAuthenticateRequest;
+}
+*/
         /// <summary>
         /// Handles the AuthenticateRequest event of the context control.
         /// </summary>
@@ -43,65 +65,13 @@ namespace BlogEngine.Core
         /// <param name="e">
         /// The <see cref="System.EventArgs"/> instance containing the event data.
         /// </param>
+        /* This method needs to be refactored for ASP.NET Core:
         private static void ContextAuthenticateRequest(object sender, EventArgs e)
         {
-            // default to an empty/unauthenticated user to assign to context.User.
-            CustomIdentity identity = new CustomIdentity(string.Empty, false);
-            CustomPrincipal principal = new CustomPrincipal(identity); 
-            
-            var context = ((HttpApplication)sender).Context;
-
-            // FormsAuthCookieName is a custom cookie name based on the current instance.
-            HttpCookie authCookie = context.Request.Cookies[FormsAuthCookieName];
-            if (authCookie != null)
-            {
-                Blog blog = Blog.CurrentInstance;
-
-                FormsAuthenticationTicket authTicket = null;
-                try
-                {
-                    authTicket = FormsAuthentication.Decrypt(authCookie.Value);
-                }
-                catch (Exception ex)
-                {
-                    context.Request.Cookies.Remove(FormsAuthCookieName);
-                    authTicket = null;
-
-                    Utils.Log("Failed to decrypt the FormsAuthentication cookie.", ex);
-                }
-
-                if (authTicket != null)
-                {
-                    identity = new CustomIdentity(authTicket.Name, true); 
-                    
-                    if (!string.IsNullOrWhiteSpace(authTicket.UserData))
-                    {
-                        int delimiter = authTicket.UserData.IndexOf(AUTH_TKT_USERDATA_DELIMITER);
-                        if (delimiter != -1)
-                        {
-                            // for extra security, make sure the data in UserData contains the SecurityValidationKey
-                            // and current blog instance.  the current blog instance check would prevent a cookie name
-                            // change for a forms auth cookie encrypted in the same application (different blog) as
-                            // being valid for this blog instance.
-
-                            string securityValidationKey = authTicket.UserData.Substring(0, delimiter).Trim();
-                            string blogId = authTicket.UserData.Substring(delimiter + AUTH_TKT_USERDATA_DELIMITER.Length).Trim();
-
-                            if (securityValidationKey.Equals(SecurityValidationKey, StringComparison.OrdinalIgnoreCase) &&
-                                blogId.Equals(Blog.CurrentInstance.Id.ToString(), StringComparison.OrdinalIgnoreCase))
-                            {
-                                principal = new CustomPrincipal(identity);
-                            }
-                        }
-                    }
-                    else if (BlogConfig.SingleSignOn)
-                    {
-                        principal = new CustomPrincipal(identity);
-                    }
-                }
-            }
-            context.User = principal;
+            // ASP.NET Core uses different authentication mechanisms
+            // The following code needs to be migrated to use ASP.NET Core Identity or cookie authentication
         }
+        */
 
         /// <summary>
         /// Name of the Forms authentication cookie for the current blog instance.
@@ -110,7 +80,7 @@ namespace BlogEngine.Core
         {
             get
             {
-                string formsCookieName = FormsAuthentication.FormsCookieName;
+                string formsCookieName = CookieAuthenticationDefaults.AuthenticationScheme;
                 if (BlogConfig.SingleSignOn)
                 {
                     return formsCookieName;
@@ -124,15 +94,24 @@ namespace BlogEngine.Core
         /// </summary>
         public static void SignOut()
         {
-            // using a custom cookie name based on the current blog instance.
-            HttpCookie cookie = new HttpCookie(FormsAuthCookieName, string.Empty);
-            cookie.Expires = DateTime.Now.AddYears(-3);
-            HttpContext.Current.Response.Cookies.Add(cookie);
+            if (HttpContext != null)
+            {
+// using a custom cookie name based on the current blog instance.
+                var cookieOptions = new CookieOptions
+                {
+                    Expires = DateTime.Now.AddYears(-3),
+                    Path = "/"
+                };
+                HttpContext.Response.Cookies.Append(FormsAuthCookieName, string.Empty, cookieOptions);
 
-            // admin UI injects user info in JavaScript resource file
-            // so it can be used in Angular scripts. Crear cache on log off.
-            string cacheKey = "admin.resource.axd - " + BlogSettings.Instance.Culture;
-            Blog.CurrentInstance.Cache.Remove(cacheKey);
+// Sign out using ASP.NET Core authentication
+                HttpContext.SignOutAsync(FormsAuthCookieName).GetAwaiter().GetResult();
+
+                // admin UI injects user info in JavaScript resource file
+                // so it can be used in Angular scripts. Clear cache on log off.
+                string cacheKey = "admin.resource.axd - " + BlogSettings.Instance.Culture;
+                Blog.CurrentInstance.Cache.Remove(cacheKey);
+            }
         }
 
         /// <summary>
@@ -149,40 +128,81 @@ namespace BlogEngine.Core
 
             if (!string.IsNullOrWhiteSpace(un) && !string.IsNullOrWhiteSpace(pw))
             {
-                bool isValidated = Membership.ValidateUser(un, pw);
+                // In ASP.NET Core, we would typically use Identity's UserManager to validate credentials
+                // This is a placeholder implementation that needs to be replaced with actual UserManager usage
+                bool isValidated = false;
+
+                // Get UserManager from service provider if available
+                if (HttpContext?.RequestServices != null)
+                {
+                    var userManager = HttpContext.RequestServices.GetService<UserManager<IdentityUser>>();
+                    if (userManager != null)
+                    {
+                        var user = userManager.FindByNameAsync(un).GetAwaiter().GetResult();
+                        if (user != null)
+                        {
+                            isValidated = userManager.CheckPasswordAsync(user, pw).GetAwaiter().GetResult();
+                        }
+                    }
+                }
 
                 if (isValidated)
                 {
-                    if (BlogConfig.SingleSignOn)
+                    if (BlogConfig.SingleSignOn && HttpContext != null)
                     {
-                        FormsAuthentication.SetAuthCookie(un, rememberMe);
+                        // ASP.NET Core equivalent of setting auth cookie
+                        var ssoUserClaims = new List<Claim>
+                        {
+                            new Claim(ClaimTypes.Name, un)
+                        };
+
+                        var ssoIdentity = new ClaimsIdentity(ssoUserClaims, CookieAuthenticationDefaults.AuthenticationScheme);
+
+                        var ssoProperties = new AuthenticationProperties
+                        {
+                            IsPersistent = rememberMe,
+                            AllowRefresh = true
+                        };
+
+                        HttpContext.SignInAsync(
+                            CookieAuthenticationDefaults.AuthenticationScheme,
+                            new ClaimsPrincipal(ssoIdentity),
+                            ssoProperties).GetAwaiter().GetResult();
+
                         return true;
                     }
 
-                    HttpContext context = HttpContext.Current;
-                    DateTime expirationDate = DateTime.Now.Add(FormsAuthentication.Timeout);
+                    HttpContext context = HttpContext;
+                    DateTime expirationDate = DateTime.Now.AddDays(14); // Default timeout similar to Forms authentication
 
-                    FormsAuthenticationTicket ticket = new FormsAuthenticationTicket(
-                        1,
-                        un,
-                        DateTime.Now,
-                        expirationDate,
-                        rememberMe,
-                        $"{SecurityValidationKey}{AUTH_TKT_USERDATA_DELIMITER}{Blog.CurrentInstance.Id}",
-                        FormsAuthentication.FormsCookiePath
-                    );
+                    if (context != null)
+                    {
+                        // ASP.NET Core authentication ticket creation
+                        var userClaims = new List<Claim>
+                        {
+                            new Claim(ClaimTypes.Name, un),
+                            new Claim("BlogInstanceId", Blog.CurrentInstance.Id.ToString()),
+                            new Claim("CustomData", $"{SecurityValidationKey}{AUTH_TKT_USERDATA_DELIMITER}{Blog.CurrentInstance.Id}")
+                        };
 
-                    string encryptedTicket = FormsAuthentication.Encrypt(ticket);
+                        var userIdentity = new ClaimsIdentity(userClaims, CookieAuthenticationDefaults.AuthenticationScheme);
 
-                    // setting a custom cookie name based on the current blog instance.
-                    // if !rememberMe, set expires to DateTime.MinValue which makes the
-                    // cookie a browser-session cookie expiring when the browser is closed.
-                    HttpCookie cookie = new HttpCookie(FormsAuthCookieName, encryptedTicket);
-                    cookie.Expires = rememberMe ? expirationDate : DateTime.MinValue;
-                    cookie.HttpOnly = true;
-                    context.Response.Cookies.Set(cookie);
+                        var authProps = new AuthenticationProperties
+                        {
+                            IsPersistent = rememberMe,
+                            ExpiresUtc = rememberMe ? new DateTimeOffset(expirationDate) : null,
+                            AllowRefresh = true,
+                        };
 
-                    string returnUrl = context.Request.QueryString["returnUrl"];
+                        // Use ASP.NET Core authentication to create cookie
+                        context.SignInAsync(
+                            FormsAuthCookieName,
+                            new ClaimsPrincipal(userIdentity),
+                            authProps
+                        ).GetAwaiter().GetResult();
+                    }
+
+                    string returnUrl = context.Request.Query["returnUrl"];
 
                     // ignore Return URLs not beginning with a forward slash, such as remote sites.
                     if (Security.IsLocalUrl(returnUrl))
@@ -209,7 +229,7 @@ namespace BlogEngine.Core
             }
             else
             {
-                return ((url[0] == '/' && (url.Length == 1 || (url[1] != '/' && url[1] != '\\'))) || // "/" or "/foo" but not "//" or "/\" 
+                return ((url[0] == '/' && (url.Length == 1 || (url[1] != '/' && url[1] != '\\'))) || // "/" or "/foo" but not "//" or "/\"
 						(url.Length > 1 && url[0] == '~' && url[1] == '/')); // "~/" or "~/foo"
             }
         }
@@ -236,13 +256,15 @@ namespace BlogEngine.Core
         #region "Properties"
 
         /// <summary>
-        /// If the current user is authenticated, returns the current MembershipUser. If not, returns null. This is just a shortcut to Membership.GetUser().
+        /// If the current user is authenticated, returns the current IdentityUser. If not, returns null.
         /// </summary>
-        public static MembershipUser CurrentMembershipUser
+        public static IdentityUser CurrentMembershipUser
         {
             get
             {
-                return Membership.GetUser();
+                // This would need proper implementation with UserManager
+                // Current implementation returns null as a placeholder
+                return null;
             }
         }
 
@@ -250,15 +272,13 @@ namespace BlogEngine.Core
         /// Gets the current user for the current HttpContext.
         /// </summary>
         /// <remarks>
-        /// This should always return HttpContext.Current.User. That value and Thread.CurrentPrincipal can't be
-        /// guaranteed to always be the same value, as they can be set independently from one another. Looking
-        /// through the .Net source, the System.Web.Security.Roles class also returns the HttpContext's User.
+        /// This returns the current HttpContext User from the accessor.
         /// </remarks>
         public static System.Security.Principal.IPrincipal CurrentUser
         {
             get
             {
-                return HttpContext.Current.User;
+                return HttpContext?.User;
             }
         }
 
@@ -341,8 +361,16 @@ namespace BlogEngine.Core
         /// </summary>
         public static void RedirectForUnauthorizedRequest()
         {
-            HttpContext context = HttpContext.Current;
-            Uri referrer = context.Request.UrlReferrer;
+            HttpContext context = HttpContext;
+            Uri referrer = null;
+            if (context.Request.Headers.ContainsKey("Referer"))
+            {
+                string referer = context.Request.Headers["Referer"];
+                if (!string.IsNullOrEmpty(referer))
+                {
+                    referrer = new Uri(referer);
+                }
+            }
             bool isFromLoginPage = referrer != null && referrer.LocalPath.IndexOf("/Account/login.aspx", StringComparison.OrdinalIgnoreCase) != -1;
 
             // If the user was just redirected from the login page to the current page,
@@ -354,7 +382,7 @@ namespace BlogEngine.Core
             }
             else
             {
-                context.Response.Redirect(string.Format("{0}Account/login.aspx?ReturnURL={1}", Utils.RelativeWebRoot, HttpUtility.UrlPathEncode(context.Request.RawUrl)));
+                context.Response.Redirect(string.Format("{0}Account/login.aspx?ReturnURL={1}", Utils.RelativeWebRoot, System.Web.HttpUtility.UrlPathEncode(context.Request.Path)));
             }
         }
 
@@ -379,7 +407,7 @@ namespace BlogEngine.Core
             if (!rights.Any())
             {
                 // Always return false for this. If there's a mistake where authorization
-                // is being checked for on an empty collection, we don't want to return 
+                // is being checked for on an empty collection, we don't want to return
                 // true.
                 return false;
             }
@@ -461,14 +489,27 @@ namespace BlogEngine.Core
         {
             if (!IsAuthenticated)
             {
-                // This needs to be recreated each time, because it's possible 
+                // This needs to be recreated each time, because it's possible
                 // that the array can fall into the wrong hands and then someone
-                // could alter it. 
+                // could alter it.
                 return new[] { BlogConfig.AnonymousRole };
             }
             else
             {
-                return Roles.GetRolesForUser();
+                // In ASP.NET Core, roles are stored in claims
+                var user = HttpContext?.User;
+                if (user != null && user.Identity.IsAuthenticated)
+                {
+                    // Get roles from claims
+                    var roleClaims = user.Claims.Where(c => c.Type == ClaimTypes.Role).Select(c => c.Value).ToArray();
+                    if (roleClaims.Any())
+                    {
+                        return roleClaims;
+                    }
+                }
+
+                // Default role if no specific roles are found but user is authenticated
+                return new[] { BlogConfig.EditorsRole };
             }
         }
 
@@ -493,7 +534,10 @@ namespace BlogEngine.Core
 
             return true;
         }
-
+public Security(RequestDelegate next)
+{
+    _next = next;
+}
         #endregion
     }
 

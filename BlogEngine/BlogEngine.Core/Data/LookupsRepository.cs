@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Contracts;
+using BlogEngine.Core.Data.Contracts;
 using BlogEngine.Core.Data.Models;
 using System;
 using System.Collections.Generic;
@@ -8,6 +8,9 @@ using System.Linq;
 using System.Web;
 using System.Web.Hosting;
 using System.Web.Security;
+using System.Reflection;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BlogEngine.Core.Data
 {
@@ -17,6 +20,17 @@ namespace BlogEngine.Core.Data
     public class LookupsRepository : ILookupsRepository
     {
         private Lookups lookups = new Lookups();
+        private readonly RoleManager<IdentityRole> _roleManager;
+        private readonly UserManager<IdentityUser> _userManager;
+
+        /// <summary>
+        /// Constructor
+        /// </summary>
+        public LookupsRepository(RoleManager<IdentityRole> roleManager = null, UserManager<IdentityUser> userManager = null)
+        {
+            _roleManager = roleManager;
+            _userManager = userManager;
+        }
 
         /// <summary>
         /// List of available cultures
@@ -51,9 +65,9 @@ namespace BlogEngine.Core.Data
             items.Add(new SelectOption { OptionName = "Auto", OptionValue = "Auto" });
             items.Add(new SelectOption { OptionName = "English", OptionValue = "en" });
 
-            if (File.Exists(Path.Combine(HttpRuntime.AppDomainAppPath, "PrecompiledApp.config")))
+            if (File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PrecompiledApp.config")))
             {
-                var precompiledDir = HttpRuntime.BinDirectory;
+                var precompiledDir = AppDomain.CurrentDomain.BaseDirectory;
                 var translations = Directory.GetFiles(
                     precompiledDir, "App_GlobalResources.resources.dll", SearchOption.AllDirectories);
                 foreach (var translation in translations)
@@ -72,7 +86,7 @@ namespace BlogEngine.Core.Data
             }
             else
             {
-                var path = HostingEnvironment.MapPath($"{Utils.ApplicationRelativeWebRoot}App_GlobalResources/");
+                var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"{Utils.ApplicationRelativeWebRoot}App_GlobalResources/".TrimStart('/'));
                 foreach (var file in Directory.GetFiles(path, "labels.*.resx"))
                 {
                     var index = file.LastIndexOf(Path.DirectorySeparatorChar) + 1;
@@ -88,10 +102,21 @@ namespace BlogEngine.Core.Data
         void LoadSelfRegisterRoles()
         {
             var roles = new List<SelectOption>();
-            foreach (var role in Roles.GetAllRoles().Where(r => !r.Equals(BlogConfig.AnonymousRole, StringComparison.OrdinalIgnoreCase)))
+
+            if (_roleManager != null)
             {
-                roles.Add(new SelectOption { OptionName = role, OptionValue = role });
+                foreach (var role in _roleManager.Roles.Select(r => r.Name)
+                    .Where(r => r != null && !r.Equals(BlogConfig.AnonymousRole, StringComparison.OrdinalIgnoreCase)))
+                {
+                    roles.Add(new SelectOption { OptionName = role, OptionValue = role });
+                }
             }
+            else
+            {
+                // Fallback if role manager is not available
+                // You may want to implement an alternative approach or log a warning
+            }
+
             lookups.SelfRegisterRoles = roles;
         }
 
@@ -105,12 +130,21 @@ namespace BlogEngine.Core.Data
             }
             else
             {
-                IEnumerable<MembershipUser> users = Membership.GetAllUsers()
-                .Cast<MembershipUser>()
-                .ToList()
-                .OrderBy(a => a.UserName);
+                IEnumerable<IdentityUser> users;
 
-                foreach (MembershipUser user in users)
+                if (_userManager != null)
+                {
+                    users = _userManager.Users
+                        .ToList()
+                        .OrderBy(a => a.UserName);
+                }
+                else
+                {
+                    // Fallback if user manager is not available through DI
+                    users = new List<IdentityUser>();
+                }
+
+                foreach (var user in users)
                 {
                     items.Add(new SelectOption { OptionName = user.UserName, OptionValue = user.UserName });
                 }

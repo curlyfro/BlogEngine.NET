@@ -1,0 +1,46 @@
+@namespace BlogEngine.NET.Components.Custom.Themes.Standard.2017.CommentView
+
+@using BlogEngine.Core.Web.Controls
+@inherits CommentViewBase
+@rendermode InteractiveServer
+
+<ul id="id_@Comment.Id">
+    <li class="comment-item">
+        <div class="comment-content @(Post.Author.Equals(Comment.Author, StringComparison.OrdinalIgnoreCase) ? " self" : "")">
+            @((MarkupString)Gravatar(48))
+            <div class="comment-author">
+                @if (Comment.Website != null)
+                {
+                    <a href="@Comment.Website" rel="nofollow" class="url fn">@Comment.Author</a>
+                }
+                else
+                {
+                    <a class="fn">@Comment.Author</a>
+                }
+            </div>
+            <div class="comment-text">
+                @((MarkupString)Text)
+            </div>
+            <div class="comment-replylink">
+                <span>@Comment.DateCreated.ToString("dd MMMM yyyy")</span> - @((MarkupString)ReplyToLink)
+            </div>
+            <div class="comment-adminlinks">
+                @((MarkupString)(AdminLinks.Length > 2 ? AdminLinks.Substring(2) : AdminLinks))
+            </div>
+        </div>
+        <div id="replies_@Comment.Id" style="@((Comment.Comments.Count == 0 || Comment.Email == "pingback" || Comment.Email == "trackback") ? "display:none;" : "")">
+            @foreach (var subComment in Comment.Comments)
+            {
+                <CommentView Comment="subComment" Post="Post" />
+            }
+        </div>
+    </li>
+</ul>
+
+@code {
+    // Note: This component inherits from CommentViewBase which should contain
+    // properties like Comment, Post, Text, ReplyToLink, AdminLinks, etc.
+    // The Gravatar method is also assumed to be defined in the base class.
+    
+    // If any additional methods or properties are needed, they should be added here.
+}

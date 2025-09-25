@@ -3,13 +3,13 @@
     var minPosts = 1;
     var maxSize = -1;
 
-    var widgetId = Request.QueryString["id"];
+    var widgetId = Context.Request.Query["id"].ToString();
     var settings = Common.GetSettings(widgetId);
 
-    if (IsPost)
+    if (Context.Request.Method == "POST")
     {
-        settings["minimumposts"] = Request.Form["ddMinPosts"];
-        settings["tagcloudsize"] = Request.Form["ddCloudSize"];
+        settings["minimumposts"] = Context.Request.Form["ddMinPosts"].ToString();
+        settings["tagcloudsize"] = Context.Request.Form["ddCloudSize"].ToString();
         Common.SaveSettings(settings, widgetId);
         @:
         <script type="text/javascript">window.parent.toastr.success("Completed");</script>

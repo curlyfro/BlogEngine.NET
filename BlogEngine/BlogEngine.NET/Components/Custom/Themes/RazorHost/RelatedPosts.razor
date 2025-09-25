@@ -1,0 +1,36 @@
+@namespace BlogEngine.NET.Components.Custom.Themes.RazorHost.RelatedPosts
+
+@using BlogEngine.Core
+@using Microsoft.Extensions.Logging
+@inject ILogger<RelatedPosts> Logger
+
+@rendermode InteractiveServer
+
+@if (!string.IsNullOrWhiteSpace(ParsedRazorContent))
+{
+    @((MarkupString)ParsedRazorContent)
+}
+
+@code {
+    private string ParsedRazorContent { get; set; }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        ParseAndInjectRazor();
+    }
+
+    private void ParseAndInjectRazor()
+    {
+        try
+        {
+            string vPath = string.Format("~/Custom/Themes/{0}/RelatedPosts.cshtml", BlogSettings.Instance.Theme);
+            ParsedRazorContent = RazorHelpers.ParseRazor(vPath, this);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error parsing related posts razor template");
+            ParsedRazorContent = string.Empty;
+        }
+    }
+}

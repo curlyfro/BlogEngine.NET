@@ -1,7 +1,8 @@
-﻿using System;
+using System;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Text.Encodings.Web;
 using System.Web;
 
 namespace BlogEngine.Core.Web
@@ -202,10 +203,10 @@ namespace BlogEngine.Core.Web
 
             url = url.ToLower();
             var validUrl = Utils.RelativeWebRoot.ToLower() + "calendar";
-            
+
             if (!url.StartsWith(validUrl))
                 throw new HttpException(404, "File not found");
-            
+
             if(url.Contains("default.aspx") && !url.Contains("calendar/default.aspx"))
                 throw new HttpException(404, "File not found");
 
@@ -434,13 +435,14 @@ namespace BlogEngine.Core.Web
                 if (url.Contains("/"))
                     url = url.Substring(url.LastIndexOf("/") + 1);
 
-                return context.Server.HtmlEncode(url);
+                return HtmlEncoder.Default.Encode(url);
             }
 
             if (url.Contains(BlogConfig.FileExtension) && url.EndsWith("/"))
             {
                 url = url.Substring(0, url.Length - 1);
-                context.Response.AppendHeader("location", url);
+                /* Added by CTA: In this context, this is a Controller object */
+                context.Response.Headers.Add("location", url);
                 context.Response.StatusCode = 301;
             }
 
@@ -449,7 +451,7 @@ namespace BlogEngine.Core.Web
 
             var index = url.LastIndexOf("/") + 1;
             var title = url.Substring(index);
-            return context.Server.HtmlEncode(title);
+            return HtmlEncoder.Default.Encode(title);
         }
 
         /// <summary>

@@ -1,0 +1,42 @@
+@namespace BlogEngine.NET.Components.Custom.Themes.RazorHost.PostNavigation
+
+@using BlogEngine.Core
+@using Microsoft.Extensions.Logging
+@inject ILogger<PostNavigation> Logger
+
+@rendermode InteractiveServer
+
+@code {
+    [Inject]
+    private ILogger<PostNavigation> _logger { get; set; }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+
+        ParseAndInjectRazor();
+    }
+
+    private void ParseAndInjectRazor()
+    {
+        try
+        {
+            string vPath = string.Format("~/Custom/Themes/{0}/PostNavigation.cshtml", BlogSettings.Instance.Theme);
+            string parsedRazor = RazorHelpers.ParseRazor(vPath, this);  // 'this' is the component
+
+            if (!string.IsNullOrWhiteSpace(parsedRazor))
+            {
+                // In Blazor, we'll directly render the parsed content
+                Content = new MarkupString(parsedRazor);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error parsing Razor template for PostNavigation");
+        }
+    }
+
+    public MarkupString Content { get; private set; }
+}
+
+@Content

@@ -1,8 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
 
 namespace BlogEngine.Core
 {
@@ -16,9 +19,8 @@ namespace BlogEngine.Core
     /// 
     /// 
     /// </remarks>
-    public sealed class Right : IHttpModule
-    {
-
+    public sealed class Right     {
+RequestDelegate _next = null;
         #region "Static"
 
         #region "Fields"
@@ -39,20 +41,11 @@ namespace BlogEngine.Core
         private static readonly Dictionary<Rights, Right> rightsByFlag = new Dictionary<Rights, Right>();
         private static readonly Dictionary<string, Right> rightsByName = new Dictionary<string, Right>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<Guid, Dictionary<string, HashSet<Right>>> rightsByRole = new Dictionary<Guid, Dictionary<string, HashSet<Right>>>();
-
-        #endregion
-
-        #region "IHttpModule"
-
-        /// <summary>
-        /// Initializes a module and prepares it to handle requests.
-        /// </summary>
-        /// <param name="context">An <see cref="T:System.Web.HttpApplication"/> that provides access to the methods, properties, and events common to all application objects within an ASP.NET application</param>
-        public void Init(HttpApplication context)
+/*/* This method is used to register events. */
+public void Init(HttpApplication context)
         {
             context.BeginRequest += ContextBeginRequest;
-        }
-
+        }*/
         /// <summary>
         /// Handles the BeginRequest event of the context control.
         /// </summary>
@@ -135,7 +128,7 @@ namespace BlogEngine.Core
                     }
                 }
             };
-        }
+_next = next;        }
 
         #region "Methods"
 
@@ -785,7 +778,7 @@ namespace BlogEngine.Core
                 RolesWithRight.Clear();
             }
         }
-
+publicRight(RequestDelegatenext){}
         #endregion
 
         #endregion

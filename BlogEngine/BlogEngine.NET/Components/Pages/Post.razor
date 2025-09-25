@@ -1,0 +1,414 @@
+@namespace BlogEngine.NET.Components.Pages.Post
+
+@page "/post"
+@using BlogEngine.Core
+@using BlogEngine.Core.Web.Controls
+@using Post = BlogEngine.Core.Post
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Http
+@using Microsoft.Extensions.Logging
+@using System.Collections.Generic
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
+@inject ILogger<Post> Logger
+@inject IJSRuntime JSRuntime
+@inject NavigationManager NavigationManager
+@inject IHttpContextAccessor HttpContextAccessor
+@rendermode InteractiveServer
+
+@if (phCommentNotificationUnsubscription)
+{
+    <div id="commentNotificationUnsubscription">
+        <h1>@Resources.labels.commentNotificationUnsubscriptionHeader</h1>
+        <div>@Resources.labels.commentNotificationUnsubscriptionText</div>
+    </div>
+}
+
+@if (phPostNavigation)
+{
+    @PostNavigationContent
+}
+
+@PostViewContent
+
+@RelatedPostsContent
+
+@if (phRDF)
+{
+    <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:trackback="http://madskills.com/public/xml/rss/module/trackback/">
+        <rdf:Description rdf:about="@Post.AbsoluteLink" dc:identifier="@Post.AbsoluteLink" dc:title="@(Post != null ? System.Net.WebUtility.HtmlEncode(Post.Title) : string.Empty)" trackback:ping="@Post.TrackbackLink" />
+    </rdf:RDF>
+}
+
+@if (relatedPostsVisible)
+{
+    <!-- Related Posts component would go here -->
+    <!-- This would be replaced with a Blazor component equivalent to the BlogEngine.Core.Web.Controls.RelatedPosts control -->
+}
+
+<!-- CommentList component -->
+@if (ShowBlogengineComments)
+{
+    <CommentList @ref="ucCommentList" Post="@Post" />
+}
+
+@if (ShowDisqusComments)
+{
+    <div id="comment" class="comment-form well-global">
+        <div id="disqus_thread" class="form-horizontal"></div>
+    </div>
+
+    @code {
+        private async Task SetupDisqusAsync()
+        {
+            var disqusUrl = Post.PermaLink;
+            var disqusDevMode = BlogSettings.Instance.DisqusDevMode ? 1 : 0;
+            var scheme = HttpContextAccessor.HttpContext.Request.Scheme;
+            var disqusWebsiteName = BlogSettings.Instance.DisqusWebsiteName;
+
+            await JSRuntime.InvokeVoidAsync("setupDisqus", disqusUrl, disqusDevMode, scheme, disqusWebsiteName);
+        }
+    }
+}
+
+@if (ShowFacebookComments)
+{
+    <div id="comment" class="comment-form well-global">
+        <div class="form-horizontal">
+            <div class="fb-comments" data-href="@Post.PermaLink" data-version="v2.4" data-width="100%"></div>
+        </div>
+    </div>
+    <div id="fb-root"></div>
+
+    @code {
+        private async Task SetupFacebookCommentsAsync()
+        {
+            var facebookLanguage = BlogSettings.Instance.FacebookLanguage;
+            await JSRuntime.InvokeVoidAsync("setupFacebookComments", facebookLanguage);
+        }
+    }
+}
+
+@code {
+    private CommentList ucCommentList;
+    private bool phCommentNotificationUnsubscription = false;
+    private bool phPostNavigation = false;
+    private bool phRDF = false;
+    private RenderFragment PostViewContent;
+    private RenderFragment PostNavigationContent;
+    private RenderFragment RelatedPostsContent;
+    private RelatedPostsBase related = new RelatedPostsBase();
+    private bool relatedPostsVisible = false;
+
+    public Post Post { get; private set; }
+
+    protected override void OnInitialized()
+    {
+        if (!Security.IsAuthorizedTo(Rights.ViewPublicPosts))
+        {
+            NavigationManager.NavigateTo(Utils.RelativeWebRoot);
+        }
+
+        bool shouldThrow404 = false;
+
+        var requestId = HttpContextAccessor.HttpContext.Request.Query["id"];
+        Guid id;
+
+        if ((!String.IsNullOrWhiteSpace(requestId)) && requestId.ToString().TryParse(out id))
+        {
+            Post post = Post.ApplicablePosts.Find(p => p.Id == id);
+
+            if (post != null)
+            {
+                var request = HttpContextAccessor.HttpContext.Request;
+                var isPostBack = false; // In Blazor, there's no direct equivalent to IsPostBack
+                var isCallback = false; // In Blazor, there's no direct equivalent to IsCallback
+
+                if (!isPostBack && !isCallback && request.QueryString.Value.Contains("?id="))
+                {
+                    // If there's more than one post that has the same RelativeLink
+                    // this post has then don't do a 301 redirect.
+                    if (Post.Posts.FindAll(delegate(Post p)
+                    { return p.RelativeLink.Equals(post.RelativeLink); }
+                    ).Count < 2)
+                    {
+                        HttpContextAccessor.HttpContext.Response.Clear();
+                        HttpContextAccessor.HttpContext.Response.StatusCode = 301;
+                        HttpContextAccessor.HttpContext.Response.Headers.Add("location", post.RelativeLink.ToString());
+                        return;
+                    }
+                }
+                else if (!post.IsVisible)
+                {
+                    NavigationManager.NavigateTo(Utils.RelativeWebRoot + "default");
+                }
+                else
+                {
+                    this.Post = post;
+
+                    // SEO redirect, discussion #446011
+                    var rawUrl = request.Path.Value;
+                    int idx = rawUrl.IndexOf("?");
+                    rawUrl = idx > 0 ? rawUrl.Substring(0, idx) : rawUrl;
+                    if (rawUrl != post.RelativeLink.ToString())
+                    {
+                        HttpContextAccessor.HttpContext.Response.Clear();
+                        HttpContextAccessor.HttpContext.Response.StatusCode = 301;
+                        HttpContextAccessor.HttpContext.Response.Headers.Add("location", post.RelativeLink.ToString());
+                        return;
+                    }
+
+                    var settings = BlogSettings.Instance;
+                    string encodedPostTitle = System.Net.WebUtility.HtmlEncode(Post.Title);
+
+                    // In Blazor, we would handle the PostView differently
+                    // This is a placeholder for where we would render the post content
+                    PostViewContent = builder =>
+                    {
+                        builder.OpenElement(0, "div");
+                        builder.AddAttribute(1, "class", "post-view");
+                        // Here we would render the post content
+                        builder.CloseElement();
+                    };
+
+                    // Related posts
+                    if (settings.EnableRelatedPosts)
+                    {
+                        try
+                        {
+                            // In Blazor, we would handle related posts differently
+                            RelatedPostsContent = builder =>
+                            {
+                                builder.OpenElement(0, "div");
+                                builder.AddAttribute(1, "class", "related-posts");
+                                // Here we would render related posts
+                                builder.CloseElement();
+                            };
+                        }
+                        catch (Exception ex)
+                        {
+                            // fall back to legacy code
+                            relatedPostsVisible = true;
+                            // related.Item property doesn't exist in the migrated RelatedPostsBase class
+                            // Setting post relation needs to be handled differently in Blazor
+                            Logger.LogError(ex, "Error loading related posts template");
+                        }
+                    }
+
+                    // Comment list would be handled by the CommentList component
+
+                    // Meta tags would be handled differently in Blazor
+                    // We would use the PageTitle component or set document.title via JS interop
+                    // For now, we'll just set the page title
+                    JSRuntime.InvokeVoidAsync("document.title", encodedPostTitle);
+
+                    // Add meta keywords and description
+                    AddMetaKeywords();
+                    AddMetaDescription();
+                    AddMetaTag("author", System.Net.WebUtility.HtmlEncode(Post.AuthorProfile == null ? Post.Author : Post.AuthorProfile.FullName));
+
+                    List<Post> visiblePosts = Post.Posts.FindAll(delegate(Post p) { return p.IsVisible; });
+                    if (visiblePosts.Count > 0)
+                    {
+                        AddGenericLink("last", visiblePosts[0].Title, visiblePosts[0].RelativeLink);
+                        AddGenericLink("first", visiblePosts[visiblePosts.Count - 1].Title, visiblePosts[visiblePosts.Count - 1].RelativeLink);
+                    }
+
+                    InitNavigationLinks();
+
+                    phRDF = settings.EnableTrackBackReceive;
+
+                    // In Blazor, we would handle RSS links differently
+                    // For now, we'll just add them via JS interop
+                    string commentFeed = $"{Post.RelativeLink}/comments";
+                    JSRuntime.InvokeVoidAsync("addGenericLink", "application/rss+xml", "alternate",
+                        encodedPostTitle + " (RSS)", commentFeed + "?format=RSS");
+                    JSRuntime.InvokeVoidAsync("addGenericLink", "application/rss+xml", "alternate",
+                        encodedPostTitle + " (ATOM)", commentFeed + "?format=ATOM");
+
+                    if (BlogSettings.Instance.EnablePingBackReceive)
+                    {
+                        var authority = HttpContextAccessor.HttpContext.Request.Host.Value;
+                        HttpContextAccessor.HttpContext.Response.Headers.Add("x-pingback",
+                            "http://" + authority + Utils.RelativeWebRoot + "pingback.axd");
+                    }
+
+                    string commentNotificationUnsubscribeEmailAddress = HttpContextAccessor.HttpContext.Request.Query["unsubscribe-email"];
+                    if (!string.IsNullOrEmpty(commentNotificationUnsubscribeEmailAddress))
+                    {
+                        if (Post.NotificationEmails.Contains(commentNotificationUnsubscribeEmailAddress))
+                        {
+                            Post.NotificationEmails.Remove(commentNotificationUnsubscribeEmailAddress);
+                            Post.Save();
+                            phCommentNotificationUnsubscription = true;
+                        }
+                    }
+                }
+            }
+        }
+        else
+        {
+            shouldThrow404 = true;
+        }
+
+        if (shouldThrow404)
+        {
+            NavigationManager.NavigateTo(Utils.RelativeWebRoot + "error404");
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            if (ShowDisqusComments)
+            {
+                await SetupDisqusAsync();
+            }
+
+            if (ShowFacebookComments)
+            {
+                await SetupFacebookCommentsAsync();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets the next post filtered for invisible posts.
+    /// </summary>
+    private Post GetNextPost(Post post)
+    {
+        if (post.Next == null)
+            return null;
+
+        if (post.Next.IsVisible)
+            return post.Next;
+
+        return GetNextPost(post.Next);
+    }
+
+    /// <summary>
+    /// Gets the prev post filtered for invisible posts.
+    /// </summary>
+    private Post GetPrevPost(Post post)
+    {
+        if (post.Previous == null)
+            return null;
+
+        if (post.Previous.IsVisible)
+            return post.Previous;
+
+        return GetPrevPost(post.Previous);
+    }
+
+    /// <summary>
+    /// Inits the navigation links above the post and in the HTML head section.
+    /// </summary>
+    private void InitNavigationLinks()
+    {
+        if (BlogSettings.Instance.ShowPostNavigation)
+        {
+            Post next = GetNextPost(Post);
+            Post prev = GetPrevPost(Post);
+
+            if ((next != null && !next.Deleted) || (prev != null && !prev.Deleted))
+            {
+                try
+                {
+                    // In Blazor, we would handle post navigation differently
+                    PostNavigationContent = builder =>
+                    {
+                        builder.OpenElement(0, "div");
+                        builder.AddAttribute(1, "class", "post-navigation");
+
+                        if (prev != null && !prev.Deleted)
+                        {
+                            builder.OpenElement(2, "a");
+                            builder.AddAttribute(3, "href", prev.RelativeLink);
+                            builder.AddAttribute(4, "class", "prev-post");
+                            builder.AddContent(5, "← " + prev.Title);
+                            builder.CloseElement();
+                        }
+
+                        if (next != null && !next.Deleted)
+                        {
+                            builder.OpenElement(6, "a");
+                            builder.AddAttribute(7, "href", next.RelativeLink);
+                            builder.AddAttribute(8, "class", "next-post");
+                            builder.AddContent(9, next.Title + " →");
+                            builder.CloseElement();
+                        }
+
+                        builder.CloseElement();
+                    };
+
+                    phPostNavigation = true;
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError(ex, "Error loading PostNavigation template");
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds the post's description as the description metatag.
+    /// </summary>
+    private void AddMetaDescription()
+    {
+        var desc = BlogSettings.Instance.Name + " - " + BlogSettings.Instance.Description + " - " + Post.Description;
+        AddMetaTag("description", System.Net.WebUtility.HtmlEncode(desc));
+    }
+
+    /// <summary>
+    /// Adds the post's tags as meta keywords.
+    /// </summary>
+    private void AddMetaKeywords()
+    {
+        if (Post.Tags.Count > 0)
+        {
+            AddMetaTag("keywords", System.Net.WebUtility.HtmlEncode(string.Join(",", Post.Tags.ToArray())));
+        }
+        if (ShowFacebookComments)
+        {
+            JSRuntime.InvokeVoidAsync("addFacebookAppIdMeta", BlogSettings.Instance.FacebookAppId);
+        }
+    }
+
+    // Helper method to add meta tags via JS interop
+    private void AddMetaTag(string name, string content)
+    {
+        JSRuntime.InvokeVoidAsync("addMetaTag", name, content);
+    }
+
+    // Helper method to add generic links via JS interop
+    private void AddGenericLink(string rel, string title, string href)
+    {
+        JSRuntime.InvokeVoidAsync("addGenericLink", "text/html", rel, title, href);
+    }
+
+    public static bool ShowBlogengineComments
+    {
+        get
+        {
+            return BlogSettings.Instance.CommentProvider == BlogSettings.CommentsBy.BlogEngine;
+        }
+    }
+
+    public static bool ShowDisqusComments
+    {
+        get
+        {
+            return BlogSettings.Instance.CommentProvider == BlogSettings.CommentsBy.Disqus;
+        }
+    }
+
+    public static bool ShowFacebookComments
+    {
+        get
+        {
+            return BlogSettings.Instance.CommentProvider == BlogSettings.CommentsBy.Facebook;
+        }
+    }
+}

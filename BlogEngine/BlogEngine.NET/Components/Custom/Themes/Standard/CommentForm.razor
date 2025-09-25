@@ -1,0 +1,69 @@
+@namespace BlogEngine.NET.Components.Custom.Themes.Standard.CommentForm
+
+@using Microsoft.Extensions.Logging
+@using BlogEngine.Core
+@using BlogEngine.Core.Web.Controls
+@rendermode InteractiveServer
+@inherits CommentFormBase
+
+<div class="comment-form well-global">
+    <h3 class="well-global-title" id="addcomment">@Resources.labels.addComment</h3>
+    <div class="form-group">
+        <input type="text" class="form-control" placeholder="@Resources.labels.name" name="txtName" id="txtName" @bind="Name" />
+    </div>
+    <div class="form-group">
+        <input type="text" placeholder="@Resources.labels.email" class="form-control" id="txtEmail" @bind="Email" />
+    </div>
+    @if (BlogSettings.Instance.EnableWebsiteInComments)
+    {
+        <div class="form-group">
+            <input type="text" placeholder="@Resources.labels.website (optional)" class="form-control" id="txtWebsite" @bind="Website" />
+        </div>
+    }
+    <div class="form-group" id="commentCompose">
+        <textarea class="form-control" id="txtContent" placeholder="@Resources.labels.comment" cols="50" rows="7" name="txtContent" @bind="Content"></textarea>
+    </div>
+   
+    <div id="commentCaptcha" class="form-group"></div>
+  
+    <input type="button" id="btnSaveAjax" value="@Resources.labels.saveComment" class="btn btn-primary btn-block" @onclick="ValidateAndSubmitComment" />
+</div>
+
+@code {
+    private string Name { get; set; }
+    private string Email { get; set; }
+    private string Website { get; set; }
+    private string Content { get; set; }
+    
+    [Inject]
+    private ILogger<CommentFormBase> Logger { get; set; }
+
+    private void ValidateAndSubmitComment()
+    {
+        // This method would implement the validation and submission logic
+        // that was previously handled by the JavaScript function BlogEngine.validateAndSubmitCommentForm()
+        
+        try
+        {
+            // Implement the comment validation and submission logic here
+            // This would typically involve:
+            // 1. Validating required fields
+            // 2. Checking for spam
+            // 3. Saving the comment
+            
+            // Example implementation (would need to be adjusted based on actual requirements):
+            if (string.IsNullOrWhiteSpace(Name) || string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(Content))
+            {
+                // Handle validation error
+                return;
+            }
+            
+            // Save comment logic would go here
+            // This would call into the appropriate BlogEngine.Core methods
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error submitting comment");
+        }
+    }
+}

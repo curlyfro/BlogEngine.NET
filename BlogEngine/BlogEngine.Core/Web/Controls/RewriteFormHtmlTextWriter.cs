@@ -1,15 +1,15 @@
-﻿namespace BlogEngine.Core.Web.Controls
+namespace BlogEngine.Core.Web.Controls
 {
-    using System.IO;
-    using System.Web;
-    using System.Web.UI;
+using System.IO;
+using System.Web;
 
     /// <summary>
-    /// The RewriteFormHtmlTextWriter class implements Form action tag rewriting for rewritten pages 
+    /// The RewriteFormHtmlTextWriter class implements Form action tag rewriting for rewritten pages
     ///     on Mono.
     /// </summary>
-    public class RewriteFormHtmlTextWriter : HtmlTextWriter
+    public class RewriteFormHtmlTextWriter : TextWriter
     {
+        private readonly TextWriter _innerWriter;
         #region Constructors and Destructors
 
         /// <summary>
@@ -18,23 +18,15 @@
         /// <param name="writer">
         /// The writer.
         /// </param>
-        public RewriteFormHtmlTextWriter(Html32TextWriter writer)
-            : base(writer)
+        public RewriteFormHtmlTextWriter(TextWriter writer)
         {
-            this.InnerWriter = writer.InnerWriter;
+            _innerWriter = writer;
         }
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="RewriteFormHtmlTextWriter"/> class.
+        /// Gets the encoding of the output stream.
         /// </summary>
-        /// <param name="writer">
-        /// The writer.
-        /// </param>
-        public RewriteFormHtmlTextWriter(TextWriter writer)
-            : base(writer)
-        {
-            this.InnerWriter = writer;
-        }
+        public override System.Text.Encoding Encoding => _innerWriter.Encoding;
 
         #endregion
 
@@ -52,7 +44,7 @@
         /// <param name="encode">
         /// true to encode the attribute and its assigned value; otherwise, false.
         /// </param>
-        public override void WriteAttribute(string name, string value, bool encode)
+        public void WriteAttribute(string name, string value, bool encode)
         {
             // Mono has issues identifying relative paths when the url is rewritten,
             // so we need to place the full path in the form tag's action attribute
@@ -80,7 +72,57 @@
                 }
             }
 
-            base.WriteAttribute(name, value, encode);
+            // Write the attribute
+            _innerWriter.Write($" {name}=\"{(encode ? HttpUtility.HtmlEncode(value) : value)}\"");
+        }
+
+        /// <summary>
+        /// Writes a string to the text string or stream.
+        /// </summary>
+        /// <param name="value">The string to write.</param>
+        public override void Write(string value)
+        {
+            _innerWriter.Write(value);
+        }
+
+        /// <summary>
+        /// Writes a character to the text string or stream.
+        /// </summary>
+        /// <param name="value">The character to write.</param>
+        public override void Write(char value)
+        {
+            _innerWriter.Write(value);
+        }
+
+        /// <summary>
+        /// Writes a character array to the text string or stream.
+        /// </summary>
+        /// <param name="buffer">The character array to write.</param>
+        /// <param name="index">The index to start writing from.</param>
+        /// <param name="count">The number of characters to write.</param>
+        public override void Write(char[] buffer, int index, int count)
+        {
+            _innerWriter.Write(buffer, index, count);
+        }
+
+        /// <summary>
+        /// Flushes whatever is in the buffer to the underlying stream and also flushes the underlying stream.
+        /// </summary>
+        public override void Flush()
+        {
+            _innerWriter.Flush();
+        }
+
+        /// <summary>
+        /// Closes the writer and releases any resources.
+        /// </summary>
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _innerWriter.Dispose();
+            }
+            base.Dispose(disposing);
         }
 
         #endregion

@@ -1,0 +1,75 @@
+@namespace BlogEngine.NET.Components.Pages.admin.Extensions.Settings
+
+@page "/admin/extensions/settings"
+@using Microsoft.AspNetCore.Components
+@using Microsoft.Extensions.Logging
+@using BlogEngine.Core
+@using BlogEngine.Core.Web.Extensions
+@using System.Collections.Generic
+@using Microsoft.AspNetCore.Http
+@using Microsoft.AspNetCore.Components.Web
+@rendermode InteractiveServer
+
+@inject ILogger<Settings> Logger
+@inject NavigationManager NavigationManager
+@inject IHttpContextAccessor HttpContextAccessor
+
+<div class="content-box-outer">
+    <div class="content-box-left">
+        @if (_extension != null && _extension.BlogSettings.Count > 0)
+        {
+            @foreach (var setting in _extension.BlogSettings)
+            {
+                if (!string.IsNullOrEmpty(setting.Name) && !setting.Hidden)
+                {
+                    <UserControlSettings ID="@setting.Name" />
+                }
+            }
+        }
+        <input type="hidden" id="args" value="@_args" />
+    </div>
+</div>
+
+@code {
+    private string _args;
+    private ManagedExtension _extension;
+    private RequestDelegate _next = null;
+
+    protected override void OnInitialized()
+    {
+        Security.DemandUserHasRight(Rights.AccessAdminPages, true);
+
+        var query = new Uri(NavigationManager.Uri).Query;
+        var queryString = System.Web.HttpUtility.ParseQueryString(query);
+        var extname = queryString["ext"];
+
+        _extension = ExtensionList().FirstOrDefault(x => x.Name == extname);
+    }
+
+    protected List<ManagedExtension> ExtensionList()
+    {
+        var extensions = ExtensionManager.Extensions.Where(x => x.Key != "MetaExtension").ToList();
+
+        if (!BlogEngine.Core.Blog.CurrentInstance.IsPrimary)
+            extensions = extensions.Where(x => x.Value.SubBlogEnabled == true).ToList();
+
+        extensions.Sort(
+            (e1, e2) => e1.Value.Priority == e2.Value.Priority ?
+                string.CompareOrdinal(e1.Key, e2.Key) :
+                e1.Value.Priority.CompareTo(e2.Value.Priority));
+
+        List<ManagedExtension> manExtensions = new List<ManagedExtension>();
+
+        foreach (KeyValuePair<string, ManagedExtension> ext in extensions)
+        {
+            var oExt = ExtensionManager.GetExtension(@ext.Key);
+            manExtensions.Add(oExt);
+        }
+        return manExtensions;
+    }
+
+    public Settings(RequestDelegate next)
+    {
+        _next = next;
+    }
+}

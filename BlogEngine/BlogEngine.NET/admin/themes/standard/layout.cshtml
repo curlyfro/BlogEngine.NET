@@ -10,7 +10,7 @@
     var userRights = string.Join("','", Security.CurrentUserRights().Select(r => r.Flag).ToArray());
 
     var name = Security.CurrentUser.Identity.Name;
-    var email = Membership.Provider.GetUser(name, true).Email;
+    var email = Security.CurrentMembershipUser.Email;
     var profile = new AuthorProfile(name);
     var src = profile.PhotoUrl;
     if (string.IsNullOrEmpty(src))
@@ -49,7 +49,7 @@
     <script type="text/javascript" src="admin.res.axd"></script>
     <div class="main-wrapper">
         <div class="main-sidebar">
-            @RenderPage("sidebar.cshtml")
+            @await Html.PartialAsync("sidebar.cshtml")
         </div>
         <div class="main-content">
             @RenderBody()

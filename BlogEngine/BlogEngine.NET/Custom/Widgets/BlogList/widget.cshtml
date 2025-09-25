@@ -1,7 +1,7 @@
 ﻿@using BlogEngine.Core
 @{
     var title = Model.Title;
-    var blogs = Blog.Blogs.Where(b => b.IsActive).ToList();
+    var blogs = BlogEngine.Core.Blog.Blogs.Where(b => b.IsActive).ToList();
 }
 <div class="Widget widget bloglist">
     <h4 class="WidgetHeader widget-header">

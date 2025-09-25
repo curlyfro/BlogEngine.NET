@@ -1,0 +1,79 @@
+@namespace BlogEngine.NET.Components.Custom.Controls.Defaults.CommentForm
+
+@using BlogEngine.Core
+@using Microsoft.Extensions.Logging
+@inherits BlogEngine.Core.Web.Controls.CommentFormBase
+@rendermode InteractiveServer
+
+<div class="commentForm">
+    <h3 id="addcomment">@Resources.labels.addComment</h3>
+    <p>
+        <label for="txtName" class="lbl-user">@Resources.labels.name*</label>
+        <input type="text" class="txt-user" name="txtName" id="txtName" tabindex="2" @bind="Name" />
+    </p>
+    <p>
+        <label for="txtEmail" class="lbl-email">@Resources.labels.email*</label>
+        <input type="text" class="txt-email" id="txtEmail" tabindex="3" @bind="Email" />
+        <span id="gravatarmsg"></span>
+    </p>
+    <p>
+        <label for="txtWebsite" class="lbl-website">@Resources.labels.website</label>
+        <input type="text" class="txt-website" id="txtWebsite" tabindex="4" @bind="Website" />
+    </p>
+    <p>
+        <label for="txtContent" class="lbl-content">@Resources.labels.comment*</label>
+        <textarea class="txt-content" tabindex="7" id="txtContent" cols="50" rows="10" name="txtContent" @bind="Content"></textarea>
+    </p>
+    <p>
+        <input type="checkbox" id="cbNotify" class="cmnt-frm-notify" style="width: auto" tabindex="8" @bind="Notify" />
+        <label for="cbNotify" style="width: auto; float: none; display: inline; padding-left: 5px">@Resources.labels.notifyOnNewComments</label>
+    </p>
+    <p>
+        <input type="button" id="btnSaveAjax" class="btn-save" style="margin-top: 10px" value="@Resources.labels.saveComment" @onclick="SaveComment" tabindex="10" />
+    </p>
+</div>
+
+@code {
+    private ILogger<CommentFormBase> _logger;
+
+    [Inject]
+    public ILogger<CommentFormBase> Logger
+    {
+        get => _logger;
+        set => _logger = value;
+    }
+
+    public string Name { get; set; }
+    public string Email { get; set; }
+    public string Website { get; set; }
+    public string Content { get; set; }
+    public bool Notify { get; set; }
+
+    private void SaveComment()
+    {
+        try
+        {
+            // Validate form inputs
+            if (string.IsNullOrWhiteSpace(Name) || string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(Content))
+            {
+                // Handle validation error
+                return;
+            }
+
+            // Process the comment submission
+            // This would typically call methods from the base class or other services
+            OnCommentSubmitted();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error saving comment");
+        }
+    }
+
+    // This method would be called when a comment is successfully submitted
+    private void OnCommentSubmitted()
+    {
+        // Implementation would depend on the original CommentFormBase class
+        // For example, it might call methods to save the comment to the database
+    }
+}

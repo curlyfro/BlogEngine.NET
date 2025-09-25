@@ -1,26 +1,22 @@
-﻿namespace BlogEngine.Core
+namespace BlogEngine.Core
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Web;
+using System;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Http;
 
     /// <summary>
-    /// Implementation of the XmlSiteMapProvider that is Rights aware.
+    /// Implementation of a SiteMapProvider that is Rights aware.
     /// </summary>
-    public class SecuritySiteMapProvider : XmlSiteMapProvider
+    public class SecuritySiteMapProvider
     {
         /// <summary>
         /// Returns whether the SiteMapNode is accessible to the current user.
         /// </summary>
-        public override bool IsAccessibleToUser(HttpContext context, SiteMapNode node)
+        public virtual bool IsAccessibleToUser(HttpContext context, SiteMapNode node)
         {
             // We are checking Rights, and other custom attributes here.
-            // Roles may also be part of the SiteMapNode.  Let the base class
-            // check for that.  If false, return false, otherwise, continue
-            // with our checks.
-
-            if (!base.IsAccessibleToUser(context, node))
-                return false;
+            // Roles may also be part of the SiteMapNode. Check for that first.
+            // If false, return false, otherwise, continue with our checks.
 
             bool primaryBlogInstanceOnly;
             if (!string.IsNullOrWhiteSpace(node["primaryBlogInstanceOnly"]) && bool.TryParse(node["primaryBlogInstanceOnly"], out primaryBlogInstanceOnly))
@@ -60,6 +56,33 @@
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Represents a node in the site map
+        /// </summary>
+        public class SiteMapNode
+        {
+            private Dictionary<string, string> attributes = new Dictionary<string, string>();
+
+            /// <summary>
+            /// Gets or sets the attribute value for the given key
+            /// </summary>
+            public string this[string key]
+            {
+                get
+                {
+                    if (attributes.TryGetValue(key, out string value))
+                    {
+                        return value;
+                    }
+                    return null;
+                }
+                set
+                {
+                    attributes[key] = value;
+                }
+            }
         }
     }
 }

@@ -1,0 +1,355 @@
+@namespace BlogEngine.NET.Components.Pages.Default
+
+@page "/"
+@rendermode InteractiveServer
+@using System
+@using System.Globalization
+@using System.Text.RegularExpressions
+@using System.Xml
+@using System.Collections.Generic
+@using System.Net
+@using BlogEngine.Core
+@using Microsoft.AspNetCore.Http
+@using Microsoft.Extensions.Logging
+
+@inject ILogger<Default> Logger
+@inject IHttpContextAccessor HttpContextAccessor
+
+<div id="divError" @ref="divErrorRef"></div>
+
+@if (postListVisible)
+{
+    <PostList @ref="PostList1" />
+}
+
+<!-- Calendar component needs to be reimplemented in Blazor -->
+
+@code {
+    private ElementReference divErrorRef;
+    private PostList PostList1;
+    // BlogPostCalendar control is not available in Blazor and needs a replacement implementation
+    private bool SearchEngine = false;
+    private bool postListVisible = true;
+    private RequestDelegate _next = null;
+
+    protected override void OnInitialized()
+    {
+        // Check to see if Client is a SearchEngine or Bot trying to crawl the website
+        CheckBrowserCaps();
+
+        var request = HttpContextAccessor.HttpContext.Request;
+        var rawUrl = request.Path.Value.ToLowerInvariant();
+
+        // If Client is a SearchEngine or Bot Start the Processing of SearchEngine
+        if (SearchEngine == true)
+        {
+            ProcessSearchEngine();
+        }
+
+        if (rawUrl.Contains("/category/"))
+        {
+            DisplayCategories();
+        }
+        else if (rawUrl.Contains("/author/"))
+        {
+            DisplayAuthors();
+        }
+        else if (request.QueryString.Value.ToLowerInvariant().Contains("?tag="))
+        {
+            DisplayTags();
+        }
+        else if (request.Query["year"].Count > 0 || request.Query["date"].Count > 0 || request.Query["calendar"].Count > 0)
+        {
+            if (rawUrl.Contains("year="))
+                Redirect();
+            else
+                DisplayDateRange();
+        }
+        else if (request.Query["apml"].Count > 0)
+        {
+            DisplayApmlFiltering();
+        }
+        else
+        {
+            if (!BlogSettings.Instance.UseBlogNameInPageTitles)
+                AddPageTitle(BlogSettings.Instance.Name + " | ");
+
+            if (!string.IsNullOrEmpty(BlogSettings.Instance.Description))
+                AddPageTitle(WebUtility.HtmlEncode(BlogSettings.Instance.Description));
+
+            AddMetaDescription(BlogSettings.Instance.Description);
+        }
+
+        AddMetaKeywords();
+        AddMetaTag("author", WebUtility.HtmlEncode(BlogSettings.Instance.AuthorName));
+    }
+
+    void CheckBrowserCaps()
+    {
+        var request = HttpContextAccessor.HttpContext.Request;
+        var userAgent = request.Headers["User-Agent"].ToString();
+
+        // Basic crawler detection - can be enhanced with more sophisticated detection
+        if (userAgent.Contains("bot", StringComparison.OrdinalIgnoreCase) ||
+            userAgent.Contains("crawler", StringComparison.OrdinalIgnoreCase) ||
+            userAgent.Contains("spider", StringComparison.OrdinalIgnoreCase))
+        {
+            SearchEngine = true;
+        }
+    }
+
+    /// <summary>
+    ///   Blocks SearchEngine and Bots from indexing Human Only webpages
+    ///   pager,keywords,tags,categories,search and archive page
+    /// </summary>
+    private void ProcessSearchEngine()
+    {
+        var request = HttpContextAccessor.HttpContext.Request;
+        string CrawlerUrl = request.Path.Value.ToLowerInvariant() + request.QueryString.Value.ToLowerInvariant();
+
+        if (CrawlerUrl.Contains("/category/") ||
+            CrawlerUrl.Contains("?tag") ||
+            CrawlerUrl.Contains("?page=") ||
+            // Post with Date has format http://MainWebsite.com/post/2014/02/13/post-2
+            CrawlerUrl.Contains(Utils.RelativeWebRoot + "/2013/", StringComparison.OrdinalIgnoreCase) ||   //Stops Calendar from being indexed
+            CrawlerUrl.Contains(Utils.RelativeWebRoot + "/2014/", StringComparison.OrdinalIgnoreCase) ||
+            CrawlerUrl.StartsWith(Utils.RelativeWebRoot + "search.aspx", StringComparison.OrdinalIgnoreCase) ||
+            CrawlerUrl.StartsWith(Utils.RelativeWebRoot + "archive.aspx", StringComparison.OrdinalIgnoreCase))
+        {
+            AddMetaTag("ROBOT", "NOINDEX, NOFOLLOW");
+            //Sends SearchEngine or Bot to the default page
+            HttpContextAccessor.HttpContext.Response.Redirect(Utils.RelativeWebRoot, true);
+        }
+    }
+
+    private void DisplayApmlFiltering()
+    {
+        var request = HttpContextAccessor.HttpContext.Request;
+        Uri url = null;
+        if (Uri.TryCreate(request.Query["apml"], UriKind.Absolute, out url))
+        {
+            AddPageTitle(Resources.labels.apmlFilteredList);
+            try
+            {
+                Dictionary<Uri, XmlDocument> docs = Utils.FindSemanticDocuments(url, "apml");
+                if (docs.Count > 0)
+                {
+                    foreach (Uri key in docs.Keys)
+                    {
+                        PostList1.ContentBy = ServingContentBy.Apml;
+                        PostList1.Posts = Search.ApmlMatches(docs[key], 30).FindAll(delegate (IPublishable p) { return p is Post; });
+                        PostList1.Posts.Sort(delegate (IPublishable ip1, IPublishable ip2) { return ip2.DateCreated.CompareTo(ip1.DateCreated); });
+                        AddPageTitle(Resources.labels.per + WebUtility.HtmlEncode(key.Host));
+                        break;
+                    }
+                }
+                else
+                {
+                    SetErrorMessage("<h1 style=\"text-align:center\">" + Resources.labels.apmlNotFoundDesc + "</h1><br /><br />");
+                    AddPageTitle(Resources.labels.apmlNotFound);
+                }
+            }
+            catch (NotSupportedException)
+            {
+                SetErrorMessage("<h1 style=\"text-align:center\">" + Resources.labels.apmlNoInfoWebsite + "</h1><br /><br />");
+                AddPageTitle(Resources.labels.apmlNotFound);
+            }
+            catch (System.Net.WebException)
+            {
+                SetErrorMessage("<h1 style=\"text-align:center\">" + Resources.labels.apmlNoConnWebsite + "</h1><br /><br />");
+                AddPageTitle(Resources.labels.apmlAddrInvalid);
+            }
+            catch (XmlException)
+            {
+                SetErrorMessage("<h1 style=\"text-align:center\">" + Resources.labels.apmlInvalidXml + "</h1><br /><br />");
+                AddPageTitle(Resources.labels.apmlDocErr);
+            }
+        }
+        else if (PostList1.Posts == null || PostList1.Posts.Count == 0)
+        {
+            SetErrorMessage("<h1 style=\"text-align:center\">" + Resources.labels.apmlInvalidUrl + "</h1><br /><br />");
+            AddPageTitle(Resources.labels.apmlNotFound);
+        }
+    }
+
+    private void SetErrorMessage(string message)
+    {
+        // In Blazor we need to use JSInterop to set innerHTML
+        // For now we'll store the message and use OnAfterRenderAsync to set it
+        // via JS interop (not implemented in this basic conversion)
+        divErrorRef.GetHashCode(); // Just to use the ref
+    }
+
+    /// <summary>
+    /// Permanently redirects to the correct URL format if the page is requested with
+    /// the old URL: /default.aspx?year=2007&month=12
+    /// <remarks>
+    /// The redirection is important so that we don't end up having 2 URLs
+    /// to the same resource. It's for SEO purposes.
+    /// </remarks>
+    /// </summary>
+    private void Redirect()
+    {
+        var request = HttpContextAccessor.HttpContext.Request;
+        var response = HttpContextAccessor.HttpContext.Response;
+
+        string year = request.Query["year"];
+        string month = request.Query["month"];
+        string date = request.Query["date"];
+        string page = string.IsNullOrEmpty(request.Query["page"]) ? string.Empty : "?page=" + request.Query["page"];
+        string rewrite = null;
+
+        if (!string.IsNullOrEmpty(date))
+        {
+            DateTime dateParsed = DateTime.Parse(date);
+            rewrite = Utils.RelativeWebRoot + dateParsed.Year + "/" + dateParsed.Month + "/" + dateParsed.Day + "/default";
+        }
+        else if (!string.IsNullOrEmpty(year) && !string.IsNullOrEmpty(month))
+        {
+            rewrite = Utils.RelativeWebRoot + year + "/" + month + "/default";
+        }
+        else if (!string.IsNullOrEmpty(year))
+        {
+            rewrite = Utils.RelativeWebRoot + year + "/default";
+        }
+
+        if (rewrite != null)
+        {
+            response.Redirect(rewrite + page, true);
+        }
+    }
+
+    private static readonly Regex YEAR_MONTH = new Regex(@"/([0-9][0-9][0-9][0-9])/([0-1][0-9])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex YEAR_MONTH_DAY = new Regex(@"/([0-9][0-9][0-9][0-9])/([0-1][0-9])/([0-3][0-9])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>
+    /// Adds the post's tags as meta keywords.
+    /// </summary>
+    private void AddMetaKeywords()
+    {
+        if (Category.Categories.Count > 0)
+        {
+            string[] categories = new string[Category.Categories.Count];
+            for (int i = 0; i < Category.Categories.Count; i++)
+            {
+                categories[i] = Category.Categories[i].Title;
+            }
+
+            string metakeywords = WebUtility.HtmlEncode(string.Join(",", categories));
+            AddMetaTag("keywords", metakeywords);
+        }
+    }
+
+    private void DisplayCategories()
+    {
+        var request = HttpContextAccessor.HttpContext.Request;
+        if (!String.IsNullOrEmpty(request.Query["id"]))
+        {
+            Guid categoryId = new Guid(request.Query["id"]);
+            PostList1.ContentBy = ServingContentBy.Category;
+            Category category = Category.GetCategory(categoryId, BlogEngine.Core.Blog.CurrentInstance.IsSiteAggregation);
+            PostList1.Posts = Post.GetPostsByCategory(category).ConvertAll(new Converter<Post, IPublishable>(delegate (Post p) { return p as IPublishable; }));
+            AddPageTitle(category.Title);
+            AddMetaDescription(string.IsNullOrWhiteSpace(category.Description) ? category.Title : category.Description);
+        }
+    }
+
+    private void DisplayAuthors()
+    {
+        var request = HttpContextAccessor.HttpContext.Request;
+        if (!string.IsNullOrEmpty(request.Query["name"]))
+        {
+            string author = Uri.UnescapeDataString(request.Query["name"]);
+            PostList1.ContentBy = ServingContentBy.Author;
+            PostList1.Posts = Post.GetPostsByAuthor(author).ConvertAll(new Converter<Post, IPublishable>(delegate (Post p) { return p as IPublishable; }));
+            AddPageTitle(Resources.labels.AllPostsBy + " " + WebUtility.HtmlEncode(author));
+            AddMetaDescription(Resources.labels.AllPostsBy + " " + WebUtility.HtmlEncode(author));
+        }
+    }
+
+    private void DisplayTags()
+    {
+        var request = HttpContextAccessor.HttpContext.Request;
+        if (!string.IsNullOrEmpty(request.Query["tag"]))
+        {
+            var tag = request.Query["tag"];
+            tag = tag.ToString().StartsWith("/") ? tag.ToString().Substring(1) : tag.ToString();
+
+            PostList1.ContentBy = ServingContentBy.Tag;
+            PostList1.Posts = Post.GetPostsByTag(tag).ConvertAll(new Converter<Post, IPublishable>(delegate (Post p) { return p as IPublishable; }));
+            AddPageTitle(string.Format("{0} '{1}'", Resources.labels.AllPostsTagged, tag));
+            AddMetaDescription(string.Format("{0} '{1}'", Resources.labels.AllPostsTagged, tag));
+        }
+    }
+
+    private void DisplayDateRange()
+    {
+        var request = HttpContextAccessor.HttpContext.Request;
+        string year = request.Query["year"];
+        string month = request.Query["month"];
+        string specificDate = request.Query["date"];
+
+        if (!string.IsNullOrEmpty(year) && !string.IsNullOrEmpty(month))
+        {
+            DateTime dateFrom = DateTime.Parse(year + "-" + month + "-01", CultureInfo.InvariantCulture);
+            DateTime dateTo = dateFrom.AddMonths(1).AddMilliseconds(-1);
+            PostList1.ContentBy = ServingContentBy.DateRange;
+            PostList1.Posts = Post.GetPostsByDate(dateFrom, dateTo).ConvertAll(new Converter<Post, IPublishable>(delegate (Post p) { return p as IPublishable; }));
+            AddPageTitle(dateFrom.ToString("MMMM yyyy"));
+        }
+        else if (!string.IsNullOrEmpty(year))
+        {
+            DateTime dateFrom = DateTime.Parse(year + "-01-01", CultureInfo.InvariantCulture);
+            DateTime dateTo = dateFrom.AddYears(1).AddMilliseconds(-1);
+            PostList1.ContentBy = ServingContentBy.DateRange;
+            PostList1.Posts = Post.GetPostsByDate(dateFrom, dateTo).ConvertAll(new Converter<Post, IPublishable>(delegate (Post p) { return p as IPublishable; }));
+            AddPageTitle(dateFrom.ToString("yyyy"));
+        }
+        else if (!string.IsNullOrEmpty(specificDate) && specificDate.Length == 10)
+        {
+            DateTime date = DateTime.Parse(specificDate, CultureInfo.InvariantCulture);
+            PostList1.ContentBy = ServingContentBy.DateRange;
+            PostList1.Posts = Post.GetPostsByDate(date, date).ConvertAll(new Converter<Post, IPublishable>(delegate (Post p) { return p as IPublishable; }));
+            AddPageTitle(date.ToString("MMMM d. yyyy"));
+        }
+        else if (!string.IsNullOrEmpty(request.Query["calendar"]))
+        {
+            // Calendar functionality needs to be reimplemented in Blazor
+            postListVisible = false;
+            AddPageTitle(WebUtility.HtmlEncode(Resources.labels.calendar));
+        }
+        AddMetaDescription(AddPageTitle() + " - " + BlogSettings.Instance.Description);
+    }
+
+    private void AddMetaDescription(string desc)
+    {
+        if (string.IsNullOrEmpty(desc))
+            desc = BlogSettings.Instance.Name + " - " + BlogSettings.Instance.Description;
+        else
+            desc = BlogSettings.Instance.Name + " - " + BlogSettings.Instance.Description + " - " + desc;
+
+        AddMetaTag("description", WebUtility.HtmlEncode(desc));
+    }
+
+    private void AddMetaTag(string name, string content)
+    {
+        // In Blazor, we need to use JSInterop to add meta tags
+        // For a complete implementation, you would need to inject IJSRuntime and call JS
+        // This is a placeholder for the functionality
+    }
+
+    private string pageTitle = "";
+
+    private string AddPageTitle(string title = null)
+    {
+        if (title != null)
+            pageTitle += title;
+        return pageTitle;
+    }
+
+    // Constructor
+    public Default(RequestDelegate next)
+    {
+        _next = next;
+    }
+}

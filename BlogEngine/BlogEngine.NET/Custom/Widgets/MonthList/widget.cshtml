@@ -1,7 +1,7 @@
 ﻿@using BlogEngine.NET.Custom.Widgets
 @{
     var title = Model.Title;
-    var mList = new MonthList();
+    var mList = new BlogEngine.NET.Custom.Widgets.MonthList();
     var years = mList.GetList();
     var cnt = 0;
     var cls = "open";

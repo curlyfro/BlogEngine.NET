@@ -1,0 +1,224 @@
+@namespace BlogEngine.NET.Components.Pages.Archive
+
+@page "/archive"
+@using BlogEngine.Core
+@using Microsoft.AspNetCore.Components.Web
+@using System.Collections.Generic
+@using Microsoft.Extensions.Logging
+@rendermode InteractiveServer
+
+<div id="archive" class="archive-page page-global">
+    <h2 class="archive-page-title page-global-title">@Resources.labels.archive</h2>
+    <ul id="ulMenu" class="archive-page-menu">
+        @foreach (var menuItem in MenuItems)
+        {
+            <li>
+                <a href="@menuItem.Href" rel="directory">@menuItem.Title</a>
+            </li>
+        }
+    </ul>
+    <div class="archive-page-content">
+        @foreach (var category in ArchiveCategories)
+        {
+            <h2 id="cat-@Utils.RemoveIllegalCharacters(category.Name)">
+                @if (category.Category != null)
+                {
+                    <a href="@category.Category.FeedRelativeLink">
+                        <img src="@(Utils.RelativeWebRoot + "Content/images/blog/rssButton.png")" alt="RSS" />
+                    </a>
+                }
+                @(category.Name + " (" + category.Count + ")")
+            </h2>
+            <table summary="@category.Name">
+                <tr>
+                    <th>@Utils.Translate("date")</th>
+                    <th>@Utils.Translate("title")</th>
+                    @if (BlogSettings.Instance.IsCommentsEnabled)
+                    {
+                        <th class="comments">@Utils.Translate("comments")</th>
+                    }
+                    @if (BlogSettings.Instance.EnableRating)
+                    {
+                        <th class="rating">@Utils.Translate("rating")</th>
+                    }
+                </tr>
+                @foreach (var post in category.Posts)
+                {
+                    <tr>
+                        <td class="date">@post.DateCreated.ToString("yyyy-MM-dd")</td>
+                        <td class="title"><a href="@post.RelativeLink">@post.Title</a></td>
+                        @if (BlogSettings.Instance.IsCommentsEnabled)
+                        {
+                            <td class="comments">
+                                @if (BlogSettings.Instance.CommentProvider == BlogSettings.CommentsBy.BlogEngine)
+                                {
+                                    @post.ApprovedComments.Count
+                                }
+                                else
+                                {
+                                    <span><a href="@(post.PermaLink)#comment">@Resources.labels.comments</a></span>
+                                }
+                            </td>
+                        }
+                        @if (BlogSettings.Instance.EnableRating)
+                        {
+                            <td class="rating">@(post.Raters == 0 ? "None" : Math.Round(post.Rating, 1).ToString())</td>
+                        }
+                    </tr>
+                }
+            </table>
+        }
+    </div>
+    <br />
+    <div id="totals" class="archive-page-total">
+        <h3>@Resources.labels.total</h3>
+        <span>@TotalPosts</span><br />
+        @if (BlogSettings.Instance.IsCommentsEnabled && BlogSettings.Instance.CommentProvider == BlogSettings.CommentsBy.BlogEngine)
+        {
+            <span>@TotalComments</span><br />
+        }
+        <span>@TotalRaters</span>
+    </div>
+</div>
+
+@code {
+    private ILogger<Archive> _logger;
+
+    [Inject]
+    public ILogger<Archive> Logger { get; set; }
+
+    private List<MenuItemModel> MenuItems { get; set; } = new List<MenuItemModel>();
+    private List<CategoryModel> ArchiveCategories { get; set; } = new List<CategoryModel>();
+    private string TotalPosts { get; set; }
+    private string TotalComments { get; set; }
+    private string TotalRaters { get; set; }
+
+    protected override void OnInitialized()
+    {
+        _logger = Logger;
+        CreateMenu();
+        CreateArchive();
+        AddTotals();
+    }
+
+    private void CreateMenu()
+    {
+        var categories = new List<string>();
+
+        foreach (Category cat in Category.ApplicableCategories)
+        {
+            if (cat.Posts.Count > 0)
+            {
+                if (!categories.Contains(cat.Title))
+                {
+                    AddCategoryToMenu(cat.Title);
+                    categories.Add(cat.Title);
+                }
+            }
+        }
+    }
+
+    private void AddCategoryToMenu(string title)
+    {
+        MenuItems.Add(new MenuItemModel
+        {
+            Title = title,
+            Href = string.Format("{0}archive{1}#cat-{2}", BlogEngine.Core.Blog.CurrentInstance.RelativeWebRoot, BlogConfig.FileExtension, Utils.RemoveIllegalCharacters(title))
+        });
+    }
+
+    private SortedDictionary<string, Guid> SortCategories(Dictionary<Guid, string> categories)
+    {
+        SortedDictionary<string, Guid> dic = new SortedDictionary<string, Guid>();
+        foreach (Category cat in Category.Categories)
+        {
+            bool postsExist = cat.Posts.FindAll(delegate (Post post)
+            {
+                return post.IsVisible;
+            }).Count > 0;
+
+            if (postsExist)
+                dic.Add(cat.Title, cat.Id);
+        }
+
+        return dic;
+    }
+
+    private void CreateArchive()
+    {
+        var categories = new List<string>();
+
+        foreach (Category cat in Category.ApplicableCategories)
+        {
+            if (cat.Posts.Count > 0)
+            {
+                if (!categories.Contains(cat.Title))
+                {
+                    string name = cat.Title;
+                    List<Post> list = cat.Posts.FindAll(delegate (Post p) { return p.IsVisible; });
+
+                    var categoryModel = new CategoryModel
+                    {
+                        Name = name,
+                        Count = list.Count,
+                        Category = cat,
+                        Posts = list
+                    };
+
+                    ArchiveCategories.Add(categoryModel);
+                    categories.Add(cat.Title);
+                }
+            }
+        }
+
+        List<Post> noCatList = Post.ApplicablePosts.FindAll(delegate (Post p) { return p.Categories.Count == 0 && p.IsVisible; });
+        if (noCatList.Count > 0)
+        {
+            string name = Resources.labels.uncategorized;
+            var categoryModel = new CategoryModel
+            {
+                Name = name,
+                Count = noCatList.Count,
+                Category = null,
+                Posts = noCatList
+            };
+
+            ArchiveCategories.Add(categoryModel);
+            AddCategoryToMenu(name);
+        }
+    }
+
+    private void AddTotals()
+    {
+        int comments = 0;
+        int raters = 0;
+        List<Post> posts = Post.ApplicablePosts.FindAll(delegate (Post p) { return p.IsVisible; });
+        foreach (Post post in posts)
+        {
+            comments += post.ApprovedComments.Count;
+            raters += post.Raters;
+        }
+
+        TotalPosts = posts.Count + " " + Resources.labels.posts.ToLowerInvariant();
+
+        if (BlogSettings.Instance.IsCommentsEnabled && BlogSettings.Instance.CommentProvider == BlogSettings.CommentsBy.BlogEngine)
+            TotalComments = comments + " " + Resources.labels.comments.ToLowerInvariant();
+
+        if (BlogSettings.Instance.EnableRating)
+            TotalRaters = raters + " " + Resources.labels.raters.ToLowerInvariant();
+    }
+
+    public class MenuItemModel
+    {
+        public string Title { get; set; }
+        public string Href { get; set; }
+    }
+
+    public class CategoryModel
+    {
+        public string Name { get; set; }
+        public int Count { get; set; }
+        public Category Category { get; set; }
+        public List<Post> Posts { get; set; }
+    }
+}

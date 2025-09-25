@@ -1,0 +1,41 @@
+@namespace BlogEngine.NET.Components.Custom.Themes.Standard_2017.WidgetContainer
+
+@using Microsoft.Extensions.Logging
+@inject ILogger<WidgetContainer> Logger
+
+<div class="widget @(Widget?.Name?.Replace(" ", String.Empty)?.ToLowerInvariant() ?? "")" id="widget@(Widget?.WidgetId ?? 0)">
+    @if (!(Widget?.ShowTitle ?? false))
+    {
+        @((MarkupString)AdminLinks)
+    }
+    @if (Widget?.ShowTitle ?? false)
+    {
+        <h4 class="widget-header">
+            @Widget?.Title
+            <span class="float-right">@((MarkupString)AdminLinks)</span>
+        </h4>
+    }
+    <div class="widget-content">
+        @ChildContent
+    </div>
+</div>
+
+// Widget class definition
+public class Widget
+{
+    public int WidgetId { get; set; }
+    public string Name { get; set; }
+    public string Title { get; set; }
+    public bool ShowTitle { get; set; }
+}
+
+@code {
+    [Parameter]
+    public Widget Widget { get; set; }
+
+    [Parameter]
+    public string AdminLinks { get; set; }
+
+    [Parameter]
+    public RenderFragment ChildContent { get; set; }
+}

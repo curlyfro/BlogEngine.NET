@@ -1,11 +1,10 @@
-﻿using BlogEngine.Core.Providers;
+using BlogEngine.Core.Providers;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using System.Web.Hosting;
 
 namespace BlogEngine.Core
 {
@@ -122,7 +121,8 @@ namespace BlogEngine.Core
                 return false;
             }
 
-            if(Directory.Exists(HostingEnvironment.MapPath(Path.Combine(BlogConfig.StorageLocation, "blogs", blogName))))
+            string basePath = AppDomain.CurrentDomain.BaseDirectory;
+            if(Directory.Exists(Path.Combine(basePath, BlogConfig.StorageLocation.TrimStart('~', '/'), "blogs", blogName)))
             {
                 message = "Blog with this name already exists; Please select different name";
                 return false;
@@ -143,8 +143,9 @@ namespace BlogEngine.Core
         {
             string templateUrl = Path.Combine(BlogConfig.StorageLocation, "blogs", "_new");
             string newBlogUrl = Path.Combine(BlogConfig.StorageLocation, "blogs", blogName);
-            string templateFolderPath = HostingEnvironment.MapPath(templateUrl);
-            string newBlogFolderPath = HostingEnvironment.MapPath(newBlogUrl);
+            string basePath = AppDomain.CurrentDomain.BaseDirectory;
+            string templateFolderPath = Path.Combine(basePath, templateUrl.TrimStart('~', '/'));
+            string newBlogFolderPath = Path.Combine(basePath, newBlogUrl.TrimStart('~', '/'));
             try
             {
 
@@ -225,7 +226,7 @@ namespace BlogEngine.Core
 
                 ReplaceInFile(postFile, "[Title]", postTitle);
                 ReplaceInFile(postFile, "[Slug]", Utils.RemoveIllegalCharacters(postTitle));
-                
+
                 if (BlogGeneratorConfig.PostContent.Contains("{0}") && BlogGeneratorConfig.PostContent.Contains("{1}"))
                 {
                     ReplaceInFile(postFile, "[Post]", string.Format(BlogGeneratorConfig.PostContent, userName,

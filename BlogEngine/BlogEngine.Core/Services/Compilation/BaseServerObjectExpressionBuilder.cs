@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Base Server Object Expression Builder
 // </summary>
@@ -6,12 +6,62 @@
 
 namespace BlogEngine.Core.Compilation
 {
-    using System;
-    using System.CodeDom;
-    using System.ComponentModel;
-    using System.Web;
-    using System.Web.Compilation;
-    using System.Web.UI;
+using System;
+using System.CodeDom;
+using System.ComponentModel;
+using System.Web;
+// using System.Web.Compilation; // Not available in .NET Core
+// using System.Web.UI; // Not available in .NET Core
+using System.Reflection;
+
+    /// <summary>
+    /// Provides context for expression builder operations
+    /// </summary>
+    public class ExpressionBuilderContext
+    {
+    }
+
+    /// <summary>
+    /// Represents a property bound by an expression
+    /// </summary>
+    public class BoundPropertyEntry
+    {
+        /// <summary>
+        /// Gets or sets the expression
+        /// </summary>
+        public string Expression { get; set; }
+
+        /// <summary>
+        /// Gets or sets the declaring type
+        /// </summary>
+        public Type DeclaringType { get; set; }
+
+        /// <summary>
+        /// Gets or sets the property info
+        /// </summary>
+        public PropertyInfo PropertyInfo { get; set; }
+    }
+
+    /// <summary>
+    /// Base class for expression builders
+    /// </summary>
+    public class ExpressionBuilder
+    {
+        /// <summary>
+        /// Gets a value indicating whether the expression builder supports evaluation
+        /// </summary>
+        public virtual bool SupportsEvaluate { get { return false; } }
+
+        /// <summary>
+        /// Evaluates an expression
+        /// </summary>
+        public virtual object EvaluateExpression(object target, BoundPropertyEntry entry, object parsedData, ExpressionBuilderContext context) { return null; }
+
+        /// <summary>
+        /// Gets code expression
+        /// </summary>
+        public virtual CodeExpression GetCodeExpression(BoundPropertyEntry entry, object parsedData, ExpressionBuilderContext context) { return null; }
+    }
 
     /// <summary>
     /// Base Server Object Expression Builder
@@ -88,7 +138,7 @@ namespace BlogEngine.Core.Compilation
         {
             var inputParams = new CodeExpression[]
                 {
-                    new CodePrimitiveExpression(entry.Expression.Trim()), new CodeTypeOfExpression(entry.DeclaringType), 
+                    new CodePrimitiveExpression(entry.Expression.Trim()), new CodeTypeOfExpression(entry.DeclaringType),
                     new CodePrimitiveExpression(entry.PropertyInfo.Name)
                 };
 

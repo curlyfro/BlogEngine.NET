@@ -1,15 +1,15 @@
-﻿namespace BlogEngine.Core.Providers
+namespace BlogEngine.Core.Providers
 {
-    using System;
-    using System.Collections.Specialized;
-    using System.Configuration;
-    using System.Configuration.Provider;
-    using System.Web.Security;
+using System;
+using System.Collections.Specialized;
+using System.Configuration;
+using System.Configuration.Provider;
+using System.Collections.Generic;
 
     /// <summary>
     /// Generic Db Membership Provider
     /// </summary>
-    public class DbMembershipProvider : MembershipProvider
+    public class DbMembershipProvider
     {
         #region Constants and Fields
 
@@ -28,10 +28,101 @@
         /// </summary>
         private string parmPrefix;
 
-        /// <summary>
-        /// The password format.
-        /// </summary>
-        private MembershipPasswordFormat passwordFormat;
+    /// <summary>
+    /// The provider name.
+    /// </summary>
+    private string name;
+
+    /// <summary>
+    /// The password format.
+    /// </summary>
+    private PasswordFormatType passwordFormat;
+
+    /// <summary>
+    /// Password format enum
+    /// </summary>
+    public enum PasswordFormatType
+    {
+        Clear = 0,
+        Hashed = 1,
+        Encrypted = 2
+    }
+
+    /// <summary>
+    /// Custom MembershipUser class
+    /// </summary>
+    public class MembershipUser
+    {
+        public string ProviderName { get; private set; }
+        public string UserName { get; private set; }
+        public string ProviderUserKey { get; private set; }
+        public string Email { get; set; }
+        public string PasswordQuestion { get; private set; }
+        public string Comment { get; private set; }
+        public bool IsApproved { get; private set; }
+        public bool IsLockedOut { get; private set; }
+        public DateTime CreationDate { get; private set; }
+        public DateTime LastLoginDate { get; private set; }
+        public DateTime LastActivityDate { get; private set; }
+        public DateTime LastPasswordChangedDate { get; private set; }
+        public DateTime LastLockoutDate { get; private set; }
+
+        public MembershipUser(
+            string providerName,
+            string username,
+            object providerUserKey,
+            string email,
+            string passwordQuestion,
+            string comment,
+            bool isApproved,
+            bool isLockedOut,
+            DateTime creationDate,
+            DateTime lastLoginDate,
+            DateTime lastActivityDate,
+            DateTime lastPasswordChangedDate,
+            DateTime lastLockoutDate)
+        {
+            ProviderName = providerName;
+            UserName = username;
+            ProviderUserKey = providerUserKey?.ToString();
+            Email = email;
+            PasswordQuestion = passwordQuestion;
+            Comment = comment;
+            IsApproved = isApproved;
+            IsLockedOut = isLockedOut;
+            CreationDate = creationDate;
+            LastLoginDate = lastLoginDate;
+            LastActivityDate = lastActivityDate;
+            LastPasswordChangedDate = lastPasswordChangedDate;
+            LastLockoutDate = lastLockoutDate;
+        }
+    }
+
+    /// <summary>
+    /// Collection of MembershipUser objects
+    /// </summary>
+    public class MembershipUserCollection : List<MembershipUser>
+    {
+    }
+
+    /// <summary>
+    /// Membership creation status enum
+    /// </summary>
+    public enum MembershipCreateStatus
+    {
+        Success = 0,
+        InvalidUserName = 1,
+        InvalidPassword = 2,
+        InvalidQuestion = 3,
+        InvalidAnswer = 4,
+        InvalidEmail = 5,
+        DuplicateUserName = 6,
+        DuplicateEmail = 7,
+        UserRejected = 8,
+        InvalidProviderUserKey = 9,
+        DuplicateProviderUserKey = 10,
+        ProviderError = 11
+    }
 
         /// <summary>
         /// The table prefix.
@@ -46,7 +137,7 @@
         ///     Returns the application name as set in the web.config
         ///     otherwise returns BlogEngine.  Set will throw an error.
         /// </summary>
-        public override string ApplicationName
+        public string ApplicationName
         {
             get
             {
@@ -62,7 +153,7 @@
         /// <summary>
         ///     Hardcoded to false
         /// </summary>
-        public override bool EnablePasswordReset
+        public bool EnablePasswordReset
         {
             get
             {
@@ -73,7 +164,7 @@
         /// <summary>
         ///     Can password be retrieved via email?
         /// </summary>
-        public override bool EnablePasswordRetrieval
+        public bool EnablePasswordRetrieval
         {
             get
             {
@@ -84,7 +175,7 @@
         /// <summary>
         ///     Hardcoded to 5
         /// </summary>
-        public override int MaxInvalidPasswordAttempts
+        public int MaxInvalidPasswordAttempts
         {
             get
             {
@@ -95,7 +186,7 @@
         /// <summary>
         ///     Hardcoded to 0
         /// </summary>
-        public override int MinRequiredNonAlphanumericCharacters
+        public int MinRequiredNonAlphanumericCharacters
         {
             get
             {
@@ -106,7 +197,7 @@
         /// <summary>
         ///     Hardcoded to 4
         /// </summary>
-        public override int MinRequiredPasswordLength
+        public int MinRequiredPasswordLength
         {
             get
             {
@@ -117,7 +208,7 @@
         /// <summary>
         ///     Not implemented
         /// </summary>
-        public override int PasswordAttemptWindow
+        public int PasswordAttemptWindow
         {
             get
             {
@@ -128,7 +219,7 @@
         /// <summary>
         ///     Password format (Clear or Hashed)
         /// </summary>
-        public override MembershipPasswordFormat PasswordFormat
+        public PasswordFormatType PasswordFormat
         {
             get
             {
@@ -139,7 +230,7 @@
         /// <summary>
         ///     Not Implemented
         /// </summary>
-        public override string PasswordStrengthRegularExpression
+        public string PasswordStrengthRegularExpression
         {
             get
             {
@@ -150,7 +241,7 @@
         /// <summary>
         ///     Hardcoded to false
         /// </summary>
-        public override bool RequiresQuestionAndAnswer
+        public bool RequiresQuestionAndAnswer
         {
             get
             {
@@ -161,7 +252,7 @@
         /// <summary>
         ///     Hardcoded to false
         /// </summary>
-        public override bool RequiresUniqueEmail
+        public bool RequiresUniqueEmail
         {
             get
             {
@@ -180,7 +271,7 @@
         /// <param name="oldPassword">The current password for the specified user.</param>
         /// <param name="newPassword">The new password for the specified user.</param>
         /// <returns>The change password.</returns>
-        public override bool ChangePassword(string username, string oldPassword, string newPassword)
+        public bool ChangePassword(string username, string oldPassword, string newPassword)
         {
             var oldPasswordCorrect = false;
             var success = false;
@@ -211,7 +302,7 @@
                                 }
                                 else
                                 {
-                                    if (this.passwordFormat == MembershipPasswordFormat.Hashed)
+                                    if (this.passwordFormat == PasswordFormatType.Hashed)
                                     {
                                         if (actualPassword == Utils.HashPassword(oldPassword))
                                         {
@@ -251,7 +342,7 @@
         /// <param name="newPasswordQuestion">The new password question for the specified user.</param>
         /// <param name="newPasswordAnswer">The new password answer for the specified user.</param>
         /// <returns>The change password question and answer.</returns>
-        public override bool ChangePasswordQuestionAndAnswer(
+        public bool ChangePasswordQuestionAndAnswer(
             string username, string password, string newPasswordQuestion, string newPasswordAnswer)
         {
             throw new NotImplementedException();
@@ -271,7 +362,7 @@
         /// <returns>
         /// A <see cref="T:System.Web.Security.MembershipUser"/> object populated with the information for the newly created user.
         /// </returns>
-        public override MembershipUser CreateUser(
+        public MembershipUser CreateUser(
             string username,
             string password,
             string email,
@@ -293,7 +384,7 @@
                         var parms = cmd.Parameters;
                         parms.Add(conn.CreateParameter(FormatParamName("blogid"), Blog.CurrentInstance.Id.ToString()));
                         parms.Add(conn.CreateParameter(FormatParamName("name"), username));
-                        parms.Add(conn.CreateParameter(FormatParamName("pwd"), (this.passwordFormat == MembershipPasswordFormat.Hashed ? Utils.HashPassword(password) : password)));
+                        parms.Add(conn.CreateParameter(FormatParamName("pwd"), (this.passwordFormat == PasswordFormatType.Hashed ? Utils.HashPassword(password) : password)));
                         parms.Add(conn.CreateParameter(FormatParamName("email"), email));
                         parms.Add(conn.CreateParameter(FormatParamName("login"), DateTime.Now));
 
@@ -314,7 +405,7 @@
         /// <param name="username">The name of the user to delete.</param>
         /// <param name="deleteAllRelatedData">true to delete data related to the user from the database; false to leave data related to the user in the database.</param>
         /// <returns>The delete user.</returns>
-        public override bool DeleteUser(string username, bool deleteAllRelatedData)
+        public bool DeleteUser(string username, bool deleteAllRelatedData)
         {
             bool success = false;
 
@@ -354,7 +445,7 @@
         /// <returns>
         /// A <see cref="T:System.Web.Security.MembershipUserCollection"/> collection that contains a page of <paramref name="pageSize"/><see cref="T:System.Web.Security.MembershipUser"/> objects beginning at the page specified by <paramref name="pageIndex"/>.
         /// </returns>
-        public override MembershipUserCollection FindUsersByEmail(
+        public MembershipUserCollection FindUsersByEmail(
             string emailToMatch, int pageIndex, int pageSize, out int totalRecords)
         {
             throw new NotImplementedException();
@@ -370,7 +461,7 @@
         /// <returns>
         /// A <see cref="T:System.Web.Security.MembershipUserCollection"/> collection that contains a page of <paramref name="pageSize"/><see cref="T:System.Web.Security.MembershipUser"/> objects beginning at the page specified by <paramref name="pageIndex"/>.
         /// </returns>
-        public override MembershipUserCollection FindUsersByName(
+        public MembershipUserCollection FindUsersByName(
             string usernameToMatch, int pageIndex, int pageSize, out int totalRecords)
         {
             throw new NotImplementedException();
@@ -385,7 +476,7 @@
         /// <returns>
         /// A <see cref="T:System.Web.Security.MembershipUserCollection"/> collection that contains a page of <paramref name="pageSize"/><see cref="T:System.Web.Security.MembershipUser"/> objects beginning at the page specified by <paramref name="pageIndex"/>.
         /// </returns>
-        public override MembershipUserCollection GetAllUsers(int pageIndex, int pageSize, out int totalRecords)
+        public MembershipUserCollection GetAllUsers(int pageIndex, int pageSize, out int totalRecords)
         {
             var users = new MembershipUserCollection();
 
@@ -434,7 +525,7 @@
         /// <returns>
         /// The get number of users online.
         /// </returns>
-        public override int GetNumberOfUsersOnline()
+        public int GetNumberOfUsersOnline()
         {
             throw new NotImplementedException();
         }
@@ -445,7 +536,7 @@
         /// <param name="username">The user to retrieve the password for.</param>
         /// <param name="answer">The password answer for the user.</param>
         /// <returns>The get password.</returns>
-        public override string GetPassword(string username, string answer)
+        public string GetPassword(string username, string answer)
         {
             throw new NotImplementedException();
         }
@@ -458,7 +549,7 @@
         /// <returns>
         /// A <see cref="T:System.Web.Security.MembershipUser"/> object populated with the specified user's information from the data source.
         /// </returns>
-        public override MembershipUser GetUser(object providerUserKey, bool userIsOnline)
+        public MembershipUser GetUser(object providerUserKey, bool userIsOnline)
         {
             return this.GetUser(providerUserKey.ToString(), userIsOnline);
         }
@@ -471,7 +562,7 @@
         /// <returns>
         /// A <see cref="T:System.Web.Security.MembershipUser"/> object populated with the specified user's information from the data source.
         /// </returns>
-        public override MembershipUser GetUser(string username, bool userIsOnline)
+        public MembershipUser GetUser(string username, bool userIsOnline)
         {
             MembershipUser user = null;
 
@@ -505,7 +596,7 @@
         /// <returns>
         /// The user name associated with the specified e-mail address. If no match is found, return null.
         /// </returns>
-        public override string GetUserNameByEmail(string email)
+        public string GetUserNameByEmail(string email)
         {
             if (email == null)
             {
@@ -546,7 +637,7 @@
         /// <param name="config">
         /// Configuration settings
         /// </param>
-        public override void Initialize(string name, NameValueCollection config)
+        public void Initialize(string name, NameValueCollection config)
         {
             if (config == null)
             {
@@ -557,6 +648,8 @@
             {
                 name = "DbMembershipProvider";
             }
+
+            this.name = name;
 
             if (Utils.IsMono)
             {
@@ -617,15 +710,15 @@
             if (config["passwordFormat"] == null)
             {
                 config["passwordFormat"] = "Hashed";
-                this.passwordFormat = MembershipPasswordFormat.Hashed;
+                this.passwordFormat = PasswordFormatType.Hashed;
             }
             else if (string.Compare(config["passwordFormat"], "clear", true) == 0)
             {
-                this.passwordFormat = MembershipPasswordFormat.Clear;
+                this.passwordFormat = PasswordFormatType.Clear;
             }
             else
             {
-                this.passwordFormat = MembershipPasswordFormat.Hashed;
+                this.passwordFormat = PasswordFormatType.Hashed;
             }
 
             config.Remove("passwordFormat");
@@ -642,12 +735,20 @@
         }
 
         /// <summary>
+        /// Gets the name of the provider.
+        /// </summary>
+        public string Name
+        {
+            get { return name ?? "DbMembershipProvider"; }
+        }
+
+        /// <summary>
         /// Resets a user's password to a new, automatically generated password.
         /// </summary>
         /// <param name="username">The user to reset the password for.</param>
         /// <param name="answer">The password answer for the specified user.</param>
         /// <returns>The new password for the specified user.</returns>
-        public override string ResetPassword(string username, string answer)
+        public string ResetPassword(string username, string answer)
         {
             if (string.IsNullOrEmpty(username))
             {
@@ -682,7 +783,7 @@
                         {
                             cmd.CommandText = string.Format("UPDATE {0}Users SET password = {1}pwd WHERE BlogID = {1}blogid AND userName = {1}name", this.tablePrefix, this.parmPrefix);
 
-                            cmd.Parameters.Add(conn.CreateParameter(FormatParamName("pwd"), (this.passwordFormat == MembershipPasswordFormat.Hashed ? Utils.HashPassword(randomPassword) : randomPassword)));
+                            cmd.Parameters.Add(conn.CreateParameter(FormatParamName("pwd"), (this.passwordFormat == PasswordFormatType.Hashed ? Utils.HashPassword(randomPassword) : randomPassword)));
 
                             cmd.ExecuteNonQuery();
                             return randomPassword;
@@ -699,7 +800,7 @@
         /// </summary>
         /// <param name="userName">The membership user whose lock status you want to clear.</param>
         /// <returns>The unlock user.</returns>
-        public override bool UnlockUser(string userName)
+        public bool UnlockUser(string userName)
         {
             throw new NotImplementedException();
         }
@@ -708,7 +809,7 @@
         /// Update User Data (not password)
         /// </summary>
         /// <param name="user">A <see cref="T:System.Web.Security.MembershipUser"/> object that represents the user to update and the updated information for the user.</param>
-        public override void UpdateUser(MembershipUser user)
+        public void UpdateUser(MembershipUser user)
         {
             using (var conn = this.CreateConnection())
             {
@@ -733,7 +834,7 @@
         /// <param name="username">The name of the user to validate.</param>
         /// <param name="password">The password for the specified user.</param>
         /// <returns>The validate user.</returns>
-        public override bool ValidateUser(string username, string password)
+        public bool ValidateUser(string username, string password)
         {
             var validated = false;
 
@@ -762,7 +863,7 @@
                                 }
                                 else
                                 {
-                                    if (this.passwordFormat == MembershipPasswordFormat.Hashed)
+                                    if (this.passwordFormat == PasswordFormatType.Hashed)
                                     {
                                         if (storedPwd == Utils.HashPassword(password))
                                         {

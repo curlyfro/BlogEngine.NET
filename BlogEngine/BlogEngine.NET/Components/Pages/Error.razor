@@ -1,0 +1,56 @@
+@namespace BlogEngine.NET.Components.Pages.Error
+
+@page "/error"
+@rendermode InteractiveServer
+@using BlogEngine.Core
+@using Microsoft.AspNetCore.Http
+@using Microsoft.Extensions.Logging
+@using Microsoft.AspNetCore.Components.Web
+@inject ILogger<Error> Logger
+@inject IHttpContextAccessor HttpContextAccessor
+
+<PageTitle>@Resources.labels.Error</PageTitle>
+<div class="post page-global">
+    <h2 class="page-global-title">@BlogSettings.Instance.ErrorTitle</h2>
+    @((MarkupString)BlogSettings.Instance.ErrorText)
+    @if (showErrorDetails)
+    {
+        <div>
+            <h2>Error Details:</h2>
+            <p>@((MarkupString)errorDetails)</p>
+        </div>
+    }
+</div>
+
+@code {
+    private bool showErrorDetails = false;
+    private string errorDetails = string.Empty;
+    private RequestDelegate _next = null;
+
+    protected override void OnInitialized()
+    {
+        OutputErrorDetails();
+    }
+
+    private void OutputErrorDetails()
+    {
+        string contextItemKey = "LastErrorDetails";
+
+        if (Security.IsAuthorizedTo(Rights.ViewDetailedErrorMessages) &&
+            HttpContextAccessor.HttpContext?.Items.ContainsKey(contextItemKey) == true)
+        {
+            string details = HttpContextAccessor.HttpContext.Items[contextItemKey] as string;
+
+            if (!string.IsNullOrEmpty(details))
+            {
+                showErrorDetails = true;
+                errorDetails = details.Replace(Environment.NewLine, "<br /><br />");
+            }
+        }
+    }
+
+    public Error(RequestDelegate next)
+    {
+        _next = next;
+    }
+}

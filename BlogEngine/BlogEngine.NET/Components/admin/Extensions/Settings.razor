@@ -1,0 +1,531 @@
+@namespace BlogEngine.NET.Components.admin.Extensions.Settings
+
+@page "/admin/Extensions/Settings"
+@using System
+@using System.Collections.Generic
+@using System.Collections.Specialized
+@using System.Data
+@using System.Linq
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.Extensions.Logging
+@using BlogEngine.Core
+@using BlogEngine.Core.Web.Extensions
+@using Resources
+@inject ILogger<Settings> Logger
+@rendermode InteractiveServer
+
+<h4>@SettingName @labels.settings</h4>
+<div id="ErrorMsg" style="color:Red; padding:5px 0 5px 0; display:@(string.IsNullOrEmpty(ErrorMsgText) ? "none" : "block");">@((MarkupString)ErrorMsgText)</div>
+<div id="InfoMsg" style="color:Green; padding:5px 0 5px 0; display:@(string.IsNullOrEmpty(InfoMsgText) ? "none" : "block");">@((MarkupString)InfoMsgText)</div>
+
+@if(!string.IsNullOrEmpty(ExtensionSettings?.Help))
+{
+    <div class="alert alert-info">@((MarkupString)ExtensionSettings.Help)</div>
+}
+
+<div class="form-horizontal">
+    @foreach (var par in ExtensionSettings?.Parameters ?? new List<ExtensionParameter>())
+    {
+        @if (par.ParamType != ParameterType.Boolean)
+        {
+            <label style="width: 250px;">@par.Label</label>
+            <br />
+        }
+
+        @if (par.ParamType == ParameterType.Boolean)
+        {
+            <input type="checkbox" id="@par.Name" @bind="checkboxValues[par.Name]" class="mgrCheck" />
+            <label class="mgrCheckLbl">@par.Label</label>
+        }
+        else if (par.ParamType == ParameterType.DropDown)
+        {
+            <select id="@par.Name" @bind="selectedValues[par.Name]" class="form-control" style="width: 250px;">
+                @foreach (var item in par.Values)
+                {
+                    string[] parts = item.Split('|');
+                    string value = parts[0];
+                    string text = parts.Length == 1 ? parts[0] : parts[1];
+                    <option value="@value">@text</option>
+                }
+            </select>
+        }
+        else if (par.ParamType == ParameterType.ListBox)
+        {
+            <select id="@par.Name" @bind="selectedValues[par.Name]" size="@par.Values.Count" style="width: 250px;">
+                @foreach (var item in par.Values)
+                {
+                    <option value="@item">@item</option>
+                }
+            </select>
+        }
+        else if (par.ParamType == ParameterType.RadioGroup)
+        {
+            <div class="mgrRadioList">
+                @foreach (var item in par.Values)
+                {
+                    <label>
+                        <input type="radio" name="@par.Name" value="@item" checked="@(selectedValues[par.Name] == item)"
+                               @onchange="@((Microsoft.AspNetCore.Components.ChangeEventArgs e) => RadioSelectionChanged(par.Name, item))" />
+                        @item
+                    </label>
+                }
+            </div>
+        }
+        else
+        {
+            <input type="text" id="@par.Name" @bind="textValues[par.Name]" class="form-control" style="width: 250px;" maxlength="@par.MaxLength" />
+        }
+        <br />
+    }
+</div>
+
+<div style="margin: 10px 0; padding-bottom: 10px; border-bottom: 1px solid #ccc; display:block">
+    <button class="btn btn-success btn-header" @onclick="BtnAddClick">
+        @(ExtensionSettings?.IsScalar == true ? labels.save : labels.add)
+    </button>
+</div>
+
+@if (ExtensionSettings?.IsScalar != true)
+{
+    <table class="beTable" style="width: 100%; border: 1px ridge;">
+        <thead>
+            <tr style="background-color: #f9f9f9;">
+                @if (GenerateEditButton)
+                {
+                    <th></th>
+                }
+                @if (GenerateDeleteButton)
+                {
+                    <th></th>
+                }
+                @foreach (var par in ExtensionSettings?.Parameters ?? new List<ExtensionParameter>())
+                {
+                    <th style="text-align: left; padding: 3px;">@par.Name</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @{
+                var dataTable = ExtensionSettings?.GetDataTable();
+                var currentPage = currentPageIndex;
+                var pageSize = 10; // Default page size
+                var startIndex = currentPage * pageSize;
+                var rowCount = dataTable?.Rows.Count ?? 0;
+                var endIndex = Math.Min(startIndex + pageSize, rowCount);
+            }
+
+            @for (int i = startIndex; i < endIndex && dataTable != null; i++)
+            {
+                var rowIndex = i;
+                var row = dataTable.Rows[i];
+                var rowClass = i % 2 == 1 ? "background-color: #f7f7f7;" : "";
+
+                <tr style="@rowClass">
+                    @if (GenerateEditButton)
+                    {
+                        <td style="padding: 3px;">
+                            @if (editingRowIndex == rowIndex)
+                            {
+                                <button @onclick="@(() => UpdateRow(rowIndex))">Update</button>
+                                <button @onclick="CancelEdit">Cancel</button>
+                            }
+                            else
+                            {
+                                <button @onclick="@(() => EditRow(rowIndex))">Edit</button>
+                            }
+                        </td>
+                    }
+                    @if (GenerateDeleteButton)
+                    {
+                        <td style="padding: 3px;">
+                            <button @onclick="@(() => DeleteRow(rowIndex))"
+                                    @onclick:preventDefault
+                                    @attributes="new Dictionary<string, object> { { "onclick", $"return confirm('{labels.areYouSureDeleteRow}');" } }">
+                                @labels.delete
+                            </button>
+                        </td>
+                    }
+                    @foreach (var par in ExtensionSettings.Parameters)
+                    {
+                        var fieldName = par.Name;
+                        if (editingRowIndex == rowIndex)
+                        {
+                            <td style="padding: 3px;">
+                                <input type="text" @bind="editingValues[fieldName]" />
+                            </td>
+                        }
+                        else
+                        {
+                            <td style="padding: 3px;">@row[fieldName]</td>
+                        }
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    @if (dataTable != null && dataTable.Rows.Count > 0)
+    {
+        <div class="pagination">
+            @{
+                var totalPages = (int)Math.Ceiling((double)dataTable.Rows.Count / 10);
+            }
+            @for (int i = 0; i < totalPages; i++)
+            {
+                var pageIndex = i;
+                <button class="@(currentPageIndex == pageIndex ? "active" : "")" @onclick="@(() => ChangePage(pageIndex))">@(pageIndex + 1)</button>
+            }
+        </div>
+    }
+}
+
+@code {
+    /// <summary>
+    /// Extension name
+    /// </summary>
+    [Parameter]
+    public string ExtensionName { get; set; }
+
+    /// <summary>
+    /// Gets or sets SettingName.
+    /// </summary>
+    [Parameter]
+    public string SettingName { get; set; }
+
+    /// <summary>
+    /// Gets or sets the generate edit button.
+    /// </summary>
+    [Parameter]
+    public bool GenerateEditButton { get; set; }
+
+    /// <summary>
+    /// Gets or sets the generate delete button.
+    /// </summary>
+    [Parameter]
+    public bool GenerateDeleteButton { get; set; }
+
+    /// <summary>
+    /// The extension settings.
+    /// </summary>
+    protected BlogEngine.Core.Web.Extensions.ExtensionSettings ExtensionSettings { get; set; }
+
+    private string ErrorMsgText { get; set; } = string.Empty;
+    private string InfoMsgText { get; set; } = string.Empty;
+    private Dictionary<string, string> textValues = new Dictionary<string, string>();
+    private Dictionary<string, bool> checkboxValues = new Dictionary<string, bool>();
+    private Dictionary<string, string> selectedValues = new Dictionary<string, string>();
+    private Dictionary<string, string> editingValues = new Dictionary<string, string>();
+    private int editingRowIndex = -1;
+    private int currentPageIndex = 0;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Settings"/> class.
+    /// </summary>
+    public Settings()
+    {
+        GenerateDeleteButton = true;
+        GenerateEditButton = true;
+        SettingName = string.Empty;
+        ExtensionName = string.Empty;
+    }
+
+    protected override void OnInitialized()
+    {
+        // Security check would go here
+        // Security.DemandUserHasRight(BlogEngine.Core.Rights.AccessAdminPages, true);
+
+        if (string.IsNullOrEmpty(ExtensionName))
+            ExtensionName = SettingName;
+
+        ExtensionSettings = ExtensionManager.GetSettings(ExtensionName, SettingName);
+
+        GenerateDeleteButton = ExtensionSettings.ShowDelete;
+        GenerateEditButton = ExtensionSettings.ShowEdit;
+
+        InitializeFormValues();
+    }
+
+    private void InitializeFormValues()
+    {
+        if (ExtensionSettings == null) return;
+
+        foreach (var par in ExtensionSettings.Parameters)
+        {
+            if (par.ParamType == ParameterType.Boolean)
+            {
+                bool value = false;
+                if (par.Values != null && par.Values.Count > 0)
+                {
+                    bool.TryParse(par.Values[0], out value);
+                }
+                checkboxValues[par.Name] = value;
+            }
+            else if (par.ParamType == ParameterType.DropDown ||
+                     par.ParamType == ParameterType.ListBox ||
+                     par.ParamType == ParameterType.RadioGroup)
+            {
+                selectedValues[par.Name] = par.SelectedValue;
+            }
+            else
+            {
+                string value = string.Empty;
+                if (par.Values != null && par.Values.Count > 0)
+                {
+                    value = par.Values[0];
+                }
+                textValues[par.Name] = value;
+            }
+        }
+    }
+
+    private void RadioSelectionChanged(string name, string value)
+    {
+        selectedValues[name] = value;
+    }
+
+    private void ChangePage(int pageIndex)
+    {
+        currentPageIndex = pageIndex;
+        StateHasChanged();
+    }
+
+    private void EditRow(int rowIndex)
+    {
+        editingRowIndex = rowIndex;
+        editingValues.Clear();
+
+        foreach (var par in ExtensionSettings.Parameters)
+        {
+            editingValues[par.Name] = par.Values[rowIndex];
+        }
+
+        StateHasChanged();
+    }
+
+    private void CancelEdit()
+    {
+        editingRowIndex = -1;
+        editingValues.Clear();
+        StateHasChanged();
+    }
+
+    private void UpdateRow(int rowIndex)
+    {
+        // Validate inputs
+        foreach (var par in ExtensionSettings.Parameters)
+        {
+            var value = editingValues[par.Name];
+
+            // Check required fields
+            if (ExtensionSettings.IsRequiredParameter(par.Name) && string.IsNullOrEmpty(value))
+            {
+                ErrorMsgText = $"\"{ExtensionSettings.GetLabel(par.Name)}\" {labels.isRequiredField}";
+                return;
+            }
+
+            // Check key field uniqueness
+            if (par.Name == ExtensionSettings.KeyField && ExtensionSettings.IsKeyValueExists(value))
+            {
+                // Check if key value was changed; if not, it's ok to update
+                if (!ExtensionSettings.IsOldValue(par.Name, value, rowIndex))
+                {
+                    ErrorMsgText = $"\"{value}\" {labels.isAlreadyExists}";
+                    return;
+                }
+            }
+
+            // Validate data type
+            if (!string.IsNullOrEmpty(value) && !ValidateType(par.Name, value))
+            {
+                ErrorMsgText = $"\"{ExtensionSettings.GetLabel(par.Name)}\" must be a {ExtensionSettings.GetParameterType(par.Name)}";
+                return;
+            }
+        }
+
+        // Update values
+        for (var i = 0; i < ExtensionSettings.Parameters.Count; i++)
+        {
+            var parName = ExtensionSettings.Parameters[i].Name;
+            ExtensionSettings.Parameters[i].Values[rowIndex] = editingValues[parName];
+        }
+
+        ExtensionManager.SaveSettings(ExtensionName, ExtensionSettings);
+        editingRowIndex = -1;
+        ErrorMsgText = string.Empty;
+        InfoMsgText = labels.theValuesSaved;
+        StateHasChanged();
+    }
+
+    private void DeleteRow(int rowIndex)
+    {
+        foreach (var par in ExtensionSettings.Parameters)
+        {
+            par.DeleteValue(rowIndex);
+        }
+
+        ExtensionManager.SaveSettings(ExtensionName, ExtensionSettings);
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Handles the Click event of the btnAdd control.
+    /// </summary>
+    private void BtnAddClick()
+    {
+        if (!IsValidForm())
+        {
+            return;
+        }
+
+        foreach (var par in ExtensionSettings.Parameters)
+        {
+            switch (par.ParamType)
+            {
+                case ParameterType.Boolean:
+                    if (checkboxValues.TryGetValue(par.Name, out bool checkboxValue))
+                    {
+                        ExtensionSettings.UpdateScalarValue(par.Name, checkboxValue.ToString());
+                    }
+                    break;
+                case ParameterType.DropDown:
+                case ParameterType.ListBox:
+                case ParameterType.RadioGroup:
+                    if (selectedValues.TryGetValue(par.Name, out string selectedValue))
+                    {
+                        ExtensionSettings.UpdateSelectedValue(par.Name, selectedValue);
+                    }
+                    break;
+                default:
+                    if (textValues.TryGetValue(par.Name, out string textValue))
+                    {
+                        if (ExtensionSettings.IsScalar)
+                        {
+                            ExtensionSettings.UpdateScalarValue(par.Name, textValue);
+                        }
+                        else
+                        {
+                            ExtensionSettings.AddValue(par.Name, textValue);
+                        }
+                    }
+                    break;
+            }
+        }
+
+        ExtensionManager.SaveSettings(ExtensionName, ExtensionSettings);
+
+        if (ExtensionSettings.IsScalar)
+        {
+            InfoMsgText = labels.theValuesSaved;
+        }
+        else
+        {
+            // Reset form values after adding
+            InitializeFormValues();
+        }
+
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Validate the form
+    /// </summary>
+    /// <returns>
+    /// True if valid
+    /// </returns>
+    private bool IsValidForm()
+    {
+        ErrorMsgText = string.Empty;
+
+        foreach (var par in ExtensionSettings.Parameters)
+        {
+            if (par.ParamType == ParameterType.Boolean)
+                continue;
+
+            string value = null;
+            if (par.ParamType == ParameterType.DropDown ||
+                par.ParamType == ParameterType.ListBox ||
+                par.ParamType == ParameterType.RadioGroup)
+            {
+                selectedValues.TryGetValue(par.Name, out value);
+            }
+            else
+            {
+                textValues.TryGetValue(par.Name, out value);
+            }
+
+            // Check if required
+            if (ExtensionSettings.IsRequiredParameter(par.Name) && string.IsNullOrEmpty(value?.Trim()))
+            {
+                ErrorMsgText = $"\"{ExtensionSettings.GetLabel(par.Name)}\" {labels.isRequiredField}";
+                return false;
+            }
+
+            // Check data type
+            if (!string.IsNullOrEmpty(value) && !ValidateType(par.Name, value))
+            {
+                ErrorMsgText = $"\"{ExtensionSettings.GetLabel(par.Name)}\" must be a {ExtensionSettings.GetParameterType(par.Name)}";
+                return false;
+            }
+
+            // Check for duplicate key values
+            if (value != null &&
+                !ExtensionSettings.IsScalar &&
+                ExtensionSettings.KeyField == par.Name &&
+                ExtensionSettings.IsKeyValueExists(value.Trim()))
+            {
+                ErrorMsgText = $"\"{value}\" {labels.isAlreadyExists}";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Validates the type.
+    /// </summary>
+    /// <param name="parameterName">
+    /// Name of the parameter.
+    /// </param>
+    /// <param name="val">
+    /// The value.
+    /// </param>
+    /// <returns>
+    /// The validate type.
+    /// </returns>
+    protected bool ValidateType(string parameterName, object val)
+    {
+        var retVal = true;
+        try
+        {
+            switch (ExtensionSettings.GetParameterType(parameterName))
+            {
+                case ParameterType.Boolean:
+                    bool.Parse(val.ToString());
+                    break;
+                case ParameterType.Integer:
+                    int.Parse(val.ToString());
+                    break;
+                case ParameterType.Long:
+                    long.Parse(val.ToString());
+                    break;
+                case ParameterType.Float:
+                    float.Parse(val.ToString());
+                    break;
+                case ParameterType.Double:
+                    double.Parse(val.ToString());
+                    break;
+                case ParameterType.Decimal:
+                    decimal.Parse(val.ToString());
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error validating parameter type");
+            retVal = false;
+        }
+
+        return retVal;
+    }
+}

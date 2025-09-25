@@ -1,17 +1,28 @@
 ﻿@using BlogEngine.NET.Custom.Widgets
 @{
     var NumberOfComments = 10;
-    var widgetId = Request.QueryString["id"];
+    var widgetId = Context.Request.Query["id"].ToString();
     var settings = Common.GetSettings(widgetId);
-    Validation.Add("txtNumberOfComments",
-        Validator.Required("Field is required"),
-        Validator.Integer("Field is numeric")
-    );
-    if (IsPost)
+    var isValid = true;
+    var errorMessage = "";
+
+    if (Context.Request.Method == "POST")
     {
-        if (Validation.IsValid() && settings["numberofcomments"] != Request.Form["txtNumberOfComments"])
+        var formValue = Context.Request.Form["txtNumberOfComments"].ToString();
+        if (string.IsNullOrEmpty(formValue))
         {
-            settings["numberofcomments"] = Request.Form["txtNumberOfComments"];
+            isValid = false;
+            errorMessage = "Field is required";
+        }
+        else if (!int.TryParse(formValue, out _))
+        {
+            isValid = false;
+            errorMessage = "Field is numeric";
+        }
+
+        if (isValid && settings["numberofcomments"] != formValue)
+        {
+            settings["numberofcomments"] = Context.Request.Form["txtNumberOfComments"].ToString();
             Common.SaveSettings(settings, widgetId);
             @:
             <script type="text/javascript">window.parent.toastr.success("Completed");</script>
@@ -35,7 +46,10 @@
             <div class="form-group">
                 <label>@Resources.labels.numberOfComments</label>
                 <input type="text" class="form-control" id="txtNumberOfComments" name="txtNumberOfComments" value="@NumberOfComments" />
-                @Html.ValidationMessage("txtNumberOfComments")
+                @if (!isValid)
+                {
+                    <span class="text-danger">@errorMessage</span>
+                }
             </div>
             <button type="submit" class="btn btn-success">@Resources.labels.save</button>
         </form>

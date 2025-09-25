@@ -1,0 +1,34 @@
+@namespace BlogEngine.NET.Components.Custom.Themes.RazorHost.PostView
+
+@using Microsoft.AspNetCore.Components
+@using Microsoft.Extensions.Logging
+@using BlogEngine.Core
+@using BlogEngine.Core.Web.Controls
+@inherits PostViewBase
+@inject ILogger<PostView> Logger
+
+<div>
+    @((MarkupString)ParsedRazorContent)
+</div>
+
+@code {
+    private string ParsedRazorContent { get; set; } = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        ParseAndInjectRazor();
+    }
+
+    private void ParseAndInjectRazor()
+    {
+        try
+        {
+            string vPath = string.Format("~/Custom/Themes/{0}/PostView.cshtml", BlogSettings.Instance.Theme);
+            ParsedRazorContent = RazorHelpers.ParseRazor(vPath, this);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error parsing Razor template for PostView");
+        }
+    }
+}

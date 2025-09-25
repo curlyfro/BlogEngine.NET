@@ -1,0 +1,67 @@
+
+@inherits LayoutComponentBase
+@using BlogEngine.Core
+@inject NavigationManager NavigationManager
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>BlogEngine.NET Admin</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link href="~/Content/bootstrap.css" rel="stylesheet" />
+</head>
+<body>
+    <script type="text/javascript">
+        var SiteVars = {
+            ApplicationRelativeWebRoot: '@Utils.ApplicationRelativeWebRoot',
+            RelativeWebRoot: '@Utils.RelativeWebRoot',
+            BlogInstanceId: '@BlogEngine.Core.Blog.CurrentInstance.Id'
+        };
+    </script>
+    <script type="text/javascript" src="admin.res.axd"></script>
+
+    <div id="StatusBox">
+        <div id="AdminStatus" class="@statusClass" @onclick="HideStatus">
+            @if (!string.IsNullOrEmpty(statusMessage))
+            {
+                @((MarkupString)statusMessage)
+                <a href="javascript:void(0)" style="width:20px;float:right">X</a>
+            }
+        </div>
+    </div>
+
+    @Body
+</body>
+</html>
+
+@code {
+    private string statusClass = "";
+    private string statusMessage = "";
+
+    protected override void OnInitialized()
+    {
+        // Check authentication similar to the original OnInit
+        if (!Security.IsAuthenticated)
+        {
+            Security.RedirectForUnauthorizedRequest();
+            return;
+        }
+
+        base.OnInitialized();
+    }
+
+    public void SetStatus(string status, string msg)
+    {
+        statusClass = status;
+        statusMessage = msg;
+        StateHasChanged();
+    }
+
+    private void HideStatus()
+    {
+        statusClass = "";
+        statusMessage = "";
+        StateHasChanged();
+    }
+}

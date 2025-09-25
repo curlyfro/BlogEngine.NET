@@ -1,13 +1,39 @@
-﻿// Inspired by and interface heavily borrowed from Filip Stanek's ( http://www.bloodforge.com ) Recaptcha extension for blogengine.net
+// Inspired by and interface heavily borrowed from Filip Stanek's ( http://www.bloodforge.com ) Recaptcha extension for blogengine.net
 // SimpleCaptcha created by Aaron Stannard (http://www.aaronstannard.com )
 
 namespace App_Code.Controls
 {
-    using System;
-    using System.Web.UI;
-    using System.Web.UI.WebControls;
-    using BlogEngine.Core;
-    using BlogEngine.Core.Web.Extensions;
+using System;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using BlogEngine.Core;
+using BlogEngine.Core.Web.Extensions;
+using Microsoft.AspNetCore.Http;
+using System.Web;
+
+    /// <summary>
+    /// Interface to replace the System.Web.UI.IValidator that's not available in .NET Core
+    /// </summary>
+    public interface IValidator
+    {
+        string ErrorMessage { get; set; }
+        bool IsValid { get; set; }
+        void Validate();
+    }
+
+    /// <summary>
+    /// Accessor for HttpContext in ASP.NET Core
+    /// </summary>
+    public static class SimpleCaptchaHttpContextAccessor
+    {
+        private static IHttpContextAccessor _httpContextAccessor;
+
+        public static IHttpContextAccessor Current
+        {
+            get { return _httpContextAccessor; }
+            set { _httpContextAccessor = value; }
+        }
+    }
 
     /// <summary>
     /// This is the IValidator control that gets embedded on the comment form if the SimpleCaptcha extension is enabled.
@@ -132,7 +158,17 @@ namespace App_Code.Controls
         /// </summary>
         public void Validate()
         {
-            var simpleCaptchaChallenge = this.Context.Request.Form[SimpleCaptchaAnswerField];
+            // In ASP.NET Core, HttpContext is accessed through IHttpContextAccessor
+            string simpleCaptchaChallenge = null;
+
+            // Access form data from the current HttpContext
+            if (SimpleCaptchaHttpContextAccessor.Current != null &&
+                SimpleCaptchaHttpContextAccessor.Current.HttpContext != null &&
+                SimpleCaptchaHttpContextAccessor.Current.HttpContext.Request != null)
+            {
+                simpleCaptchaChallenge = SimpleCaptchaHttpContextAccessor.Current.HttpContext.Request.Form[SimpleCaptchaAnswerField];
+            }
+
             this.Validate(simpleCaptchaChallenge);
         }
 
@@ -185,38 +221,39 @@ namespace App_Code.Controls
             }
         }
 
-        /// <summary>
-        /// Renders the contents.
-        /// </summary>
-        /// <param name="output">
-        /// The output.
-        /// </param>
-        protected override void RenderContents(HtmlTextWriter output)
-        {
-            output.RenderBeginTag(HtmlTextWriterTag.P);
-            output.AddAttribute(HtmlTextWriterAttribute.For, SimpleCaptchaAnswerField);
-            output.AddAttribute(HtmlTextWriterAttribute.Style, "margin-right: 5px;");
-            output.RenderBeginTag(HtmlTextWriterTag.Label);
-            output.Write(this.simpleCaptchaLabel);
-            output.RenderEndTag();
+    /// <summary>
+    /// Renders the contents.
+    /// </summary>
+    /// <param name="output">
+    /// The output.
+    /// </param>
+    protected override void RenderContents(HtmlTextWriter output)
+    {
+        // In .NET 8, HtmlTextWriterTag doesn't exist so we'll use strings
+        output.RenderBeginTag("p");
+        output.AddAttribute("for", SimpleCaptchaAnswerField);
+        output.AddAttribute("style", "margin-right: 5px;");
+        output.RenderBeginTag("label");
+        output.Write(this.simpleCaptchaLabel);
+        output.RenderEndTag();
 
-            output.AddAttribute(HtmlTextWriterAttribute.Id, SimpleCaptchaAnswerField);
-            output.AddAttribute(HtmlTextWriterAttribute.Name, SimpleCaptchaAnswerField);
-            output.AddAttribute(HtmlTextWriterAttribute.Type, "text");
-            output.AddAttribute(HtmlTextWriterAttribute.Tabindex, this.TabIndex.ToString());
-            output.AddAttribute(HtmlTextWriterAttribute.Maxlength, Convert.ToString(SimpleCaptcha.MaxCaptchaLength));
-            output.AddAttribute(HtmlTextWriterAttribute.Value, string.Empty);
-            output.RenderBeginTag(HtmlTextWriterTag.Input);
-            output.RenderEndTag();
+        output.AddAttribute("id", SimpleCaptchaAnswerField);
+        output.AddAttribute("name", SimpleCaptchaAnswerField);
+        output.AddAttribute("type", "text");
+        output.AddAttribute("tabindex", "0");
+        output.AddAttribute("maxlength", Convert.ToString(SimpleCaptcha.MaxCaptchaLength));
+        output.AddAttribute("value", string.Empty);
+        output.RenderBeginTag("input");
+        output.RenderEndTag();
 
-            output.AddAttribute(HtmlTextWriterAttribute.Id, "spnSimpleCaptchaIncorrect");
-            output.AddStyleAttribute(HtmlTextWriterStyle.Display, "none");
-            output.AddStyleAttribute(HtmlTextWriterStyle.Color, "Red");
-            output.RenderBeginTag(HtmlTextWriterTag.Span);
-            output.WriteLine(this.ErrorMessage);
-            output.RenderEndTag();
-            output.RenderEndTag();
-        }
+        output.AddAttribute("id", "spnSimpleCaptchaIncorrect");
+        output.AddStyleAttribute("display", "none");
+        output.AddStyleAttribute("color", "Red");
+        output.RenderBeginTag("span");
+        output.WriteLine(this.ErrorMessage);
+        output.RenderEndTag();
+        output.RenderEndTag();
+    }
 
         #endregion
     }

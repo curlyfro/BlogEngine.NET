@@ -1,17 +1,358 @@
-﻿namespace BlogEngine.Core.Providers
+namespace BlogEngine.Core.Providers
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Collections.Specialized;
-    using System.Configuration.Provider;
-    using System.Globalization;
-    using System.Linq;
-    using System.Security.Permissions;
-    using System.Web;
-    using System.Web.Hosting;
-    using System.Web.Security;
-    using System.Xml;
-    using System.IO;
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Configuration.Provider;
+using System.Globalization;
+using System.Linq;
+using System.Security.Permissions;
+using System.Web;
+using System.Xml;
+using System.IO;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+
+    /// <summary>
+    /// Defines the format for storing passwords in membership.
+    /// </summary>
+    public enum MembershipPasswordFormat
+    {
+        /// <summary>
+        /// The password is stored in clear text.
+        /// </summary>
+        Clear = 0,
+
+        /// <summary>
+        /// The password is stored in an encrypted format.
+        /// </summary>
+        Encrypted = 1,
+
+        /// <summary>
+        /// The password is stored as a hash.
+        /// </summary>
+        Hashed = 2
+    }
+
+    /// <summary>
+    /// Base class for membership provider implementations
+    /// </summary>
+    public abstract class MembershipProvider : ProviderBase
+    {
+        /// <summary>
+        /// Gets or sets the name of the application.
+        /// </summary>
+        public abstract string ApplicationName { get; set; }
+
+        /// <summary>
+        /// Gets a value indicating whether the membership provider is configured to allow users to reset their passwords.
+        /// </summary>
+        public abstract bool EnablePasswordReset { get; }
+
+        /// <summary>
+        /// Gets a value indicating whether the membership provider is configured to allow users to retrieve their passwords.
+        /// </summary>
+        public abstract bool EnablePasswordRetrieval { get; }
+
+        /// <summary>
+        /// Gets the number of invalid password or password-answer attempts allowed before the membership user is locked out.
+        /// </summary>
+        public abstract int MaxInvalidPasswordAttempts { get; }
+
+        /// <summary>
+        /// Gets the minimum number of special characters that must be present in a valid password.
+        /// </summary>
+        public abstract int MinRequiredNonAlphanumericCharacters { get; }
+
+        /// <summary>
+        /// Gets the minimum length required for a password.
+        /// </summary>
+        public abstract int MinRequiredPasswordLength { get; }
+
+        /// <summary>
+        /// Gets the number of minutes in which a maximum number of invalid password or password-answer attempts are allowed before the membership user is locked out.
+        /// </summary>
+        public abstract int PasswordAttemptWindow { get; }
+
+        /// <summary>
+        /// Gets a value indicating the format for storing passwords in the membership data store.
+        /// </summary>
+        public abstract MembershipPasswordFormat PasswordFormat { get; }
+
+        /// <summary>
+        /// Gets the regular expression used to evaluate a password.
+        /// </summary>
+        public abstract string PasswordStrengthRegularExpression { get; }
+
+        /// <summary>
+        /// Gets a value indicating whether the membership provider is configured to require the user to answer a password question for password reset and retrieval.
+        /// </summary>
+        public abstract bool RequiresQuestionAndAnswer { get; }
+
+        /// <summary>
+        /// Gets a value indicating whether the membership provider is configured to require a unique e-mail address for each user name.
+        /// </summary>
+        public abstract bool RequiresUniqueEmail { get; }
+
+        /// <summary>
+        /// Changes the password for a user.
+        /// </summary>
+        public abstract bool ChangePassword(string username, string oldPassword, string newPassword);
+
+        /// <summary>
+        /// Changes the password question and answer for a user.
+        /// </summary>
+        public abstract bool ChangePasswordQuestionAndAnswer(string username, string password, string newPasswordQuestion, string newPasswordAnswer);
+
+        /// <summary>
+        /// Creates a new user with the specified information.
+        /// </summary>
+        public abstract MembershipUser CreateUser(string username, string password, string email, string passwordQuestion, string passwordAnswer, bool isApproved, object providerUserKey, out MembershipCreateStatus status);
+
+        /// <summary>
+        /// Removes a user from the membership data source.
+        /// </summary>
+        public abstract bool DeleteUser(string username, bool deleteAllRelatedData);
+
+        /// <summary>
+        /// Gets a collection of membership users where the e-mail address contains the specified e-mail address to match.
+        /// </summary>
+        public abstract MembershipUserCollection FindUsersByEmail(string emailToMatch, int pageIndex, int pageSize, out int totalRecords);
+
+        /// <summary>
+        /// Gets a collection of membership users where the user name contains the specified user name to match.
+        /// </summary>
+        public abstract MembershipUserCollection FindUsersByName(string usernameToMatch, int pageIndex, int pageSize, out int totalRecords);
+
+        /// <summary>
+        /// Gets a collection of all the users in the data source in pages of data.
+        /// </summary>
+        public abstract MembershipUserCollection GetAllUsers(int pageIndex, int pageSize, out int totalRecords);
+
+        /// <summary>
+        /// Gets the number of users currently online.
+        /// </summary>
+        public abstract int GetNumberOfUsersOnline();
+
+        /// <summary>
+        /// Gets the password for the specified user from the data source.
+        /// </summary>
+        public abstract string GetPassword(string username, string answer);
+
+        /// <summary>
+        /// Gets information from the data source for a user.
+        /// </summary>
+        public abstract MembershipUser GetUser(string username, bool userIsOnline);
+
+        /// <summary>
+        /// Gets information from the data source for a user.
+        /// </summary>
+        public abstract MembershipUser GetUser(object providerUserKey, bool userIsOnline);
+
+        /// <summary>
+        /// Gets the user name associated with the specified e-mail address.
+        /// </summary>
+        public abstract string GetUserNameByEmail(string email);
+
+        /// <summary>
+        /// Resets a user's password to a new, automatically generated password.
+        /// </summary>
+        public abstract string ResetPassword(string username, string answer);
+
+        /// <summary>
+        /// Unlocks the user.
+        /// </summary>
+        public abstract bool UnlockUser(string userName);
+
+        /// <summary>
+        /// Updates information about a user in the data source.
+        /// </summary>
+        public abstract void UpdateUser(MembershipUser user);
+
+        /// <summary>
+        /// Verifies that the supplied user name and password are valid.
+        /// </summary>
+        public abstract bool ValidateUser(string username, string password);
+    }
+
+    /// <summary>
+    /// Contains a collection of membership users.
+    /// </summary>
+    public class MembershipUserCollection : Dictionary<string, MembershipUser>
+    {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="MembershipUserCollection"/> class.
+        /// </summary>
+        public MembershipUserCollection() : base(StringComparer.OrdinalIgnoreCase)
+        {
+        }
+
+        /// <summary>
+        /// Adds a membership user to the collection.
+        /// </summary>
+        public void Add(MembershipUser user)
+        {
+            base[user.UserName] = user;
+        }
+    }
+
+    /// <summary>
+    /// Represents a membership user.
+    /// </summary>
+    public class MembershipUser
+    {
+        /// <summary>
+        /// Gets or sets the provider name.
+        /// </summary>
+        public string ProviderName { get; set; }
+
+        /// <summary>
+        /// Gets or sets the user name.
+        /// </summary>
+        public string UserName { get; set; }
+
+        /// <summary>
+        /// Gets or sets the provider user key.
+        /// </summary>
+        public object ProviderUserKey { get; set; }
+
+        /// <summary>
+        /// Gets or sets the email.
+        /// </summary>
+        public string Email { get; set; }
+
+        /// <summary>
+        /// Gets or sets the password question.
+        /// </summary>
+        public string PasswordQuestion { get; set; }
+
+        /// <summary>
+        /// Gets or sets the comment.
+        /// </summary>
+        public string Comment { get; set; }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether this user is approved.
+        /// </summary>
+        public bool IsApproved { get; set; }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether this user is locked out.
+        /// </summary>
+        public bool IsLockedOut { get; set; }
+
+        /// <summary>
+        /// Gets or sets the creation date.
+        /// </summary>
+        public DateTime CreationDate { get; set; }
+
+        /// <summary>
+        /// Gets or sets the last login date.
+        /// </summary>
+        public DateTime LastLoginDate { get; set; }
+
+        /// <summary>
+        /// Gets or sets the last activity date.
+        /// </summary>
+        public DateTime LastActivityDate { get; set; }
+
+        /// <summary>
+        /// Gets or sets the last password changed date.
+        /// </summary>
+        public DateTime LastPasswordChangedDate { get; set; }
+
+        /// <summary>
+        /// Gets or sets the last lockout date.
+        /// </summary>
+        public DateTime LastLockoutDate { get; set; }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="MembershipUser"/> class.
+        /// </summary>
+        public MembershipUser(string providerName, string name, object providerUserKey, string email, string passwordQuestion, string comment, bool isApproved, bool isLockedOut, DateTime creationDate, DateTime lastLoginDate, DateTime lastActivityDate, DateTime lastPasswordChangedDate, DateTime lastLockoutDate)
+        {
+            this.ProviderName = providerName;
+            this.UserName = name;
+            this.ProviderUserKey = providerUserKey;
+            this.Email = email;
+            this.PasswordQuestion = passwordQuestion;
+            this.Comment = comment;
+            this.IsApproved = isApproved;
+            this.IsLockedOut = isLockedOut;
+            this.CreationDate = creationDate;
+            this.LastLoginDate = lastLoginDate;
+            this.LastActivityDate = lastActivityDate;
+            this.LastPasswordChangedDate = lastPasswordChangedDate;
+            this.LastLockoutDate = lastLockoutDate;
+        }
+    }
+
+    /// <summary>
+    /// Provides status codes for membership creation operations.
+    /// </summary>
+    public enum MembershipCreateStatus
+    {
+        /// <summary>
+        /// The operation completed successfully.
+        /// </summary>
+        Success = 0,
+
+        /// <summary>
+        /// The user name was not found in the membership database.
+        /// </summary>
+        InvalidUserName = 1,
+
+        /// <summary>
+        /// The password is not formatted correctly.
+        /// </summary>
+        InvalidPassword = 2,
+
+        /// <summary>
+        /// The password question is not formatted correctly.
+        /// </summary>
+        InvalidQuestion = 3,
+
+        /// <summary>
+        /// The password answer is not formatted correctly.
+        /// </summary>
+        InvalidAnswer = 4,
+
+        /// <summary>
+        /// The e-mail address is not formatted correctly.
+        /// </summary>
+        InvalidEmail = 5,
+
+        /// <summary>
+        /// The user name already exists in the database.
+        /// </summary>
+        DuplicateUserName = 6,
+
+        /// <summary>
+        /// The e-mail address already exists in the database.
+        /// </summary>
+        DuplicateEmail = 7,
+
+        /// <summary>
+        /// The user was not created, for a reason defined by the provider.
+        /// </summary>
+        UserRejected = 8,
+
+        /// <summary>
+        /// The provider returned an error that is not described by other enumeration values.
+        /// </summary>
+        InvalidProviderUserKey = 9,
+
+        /// <summary>
+        /// The membership provider is configured to require a question and answer but none was supplied.
+        /// </summary>
+        DuplicateProviderUserKey = 10,
+
+        /// <summary>
+        /// The provider requires a password but none was supplied.
+        /// </summary>
+        ProviderError = 11
+    }
 
     /// <summary>
     /// The xml membership provider.
@@ -35,6 +376,20 @@
         /// </summary>
         private string xmlFileName;
 
+        /// <summary>
+        /// Static web host environment for path resolution
+        /// </summary>
+        private static IWebHostEnvironment webHostEnvironment;
+
+        /// <summary>
+        /// Sets the web host environment for path resolution
+        /// </summary>
+        /// <param name="environment">The web host environment</param>
+        public static void SetWebHostEnvironment(IWebHostEnvironment environment)
+        {
+            webHostEnvironment = environment;
+        }
+
         #endregion
 
         // MembershipProvider Properties
@@ -46,10 +401,14 @@
             {
                 string location = Blog.CurrentInstance.StorageLocation;
 
-                string fullyQualifiedPath =
-                    HostingEnvironment.MapPath(
-                        VirtualPathUtility.Combine(
-                        VirtualPathUtility.AppendTrailingSlash(HttpRuntime.AppDomainAppVirtualPath), location + xmlFileName));
+                if (webHostEnvironment == null)
+                {
+                    throw new InvalidOperationException("WebHostEnvironment has not been initialized. Call SetWebHostEnvironment first.");
+                }
+
+                string relativePath = location + xmlFileName;
+                relativePath = relativePath.TrimStart('~', '/');
+                string fullyQualifiedPath = Path.Combine(webHostEnvironment.ContentRootPath, relativePath);
 
                 return fullyQualifiedPath;
             }
@@ -250,7 +609,7 @@
                 {
                     continue;
                 }
-                
+
                 string passwordPrep = this.passwordFormat == MembershipPasswordFormat.Hashed ? Utils.HashPassword(newPassword) : newPassword;
 
                 node["Password"].InnerText = passwordPrep;
@@ -293,13 +652,13 @@
         /// <param name="status">The status.</param>
         /// <returns>A Membership User.</returns>
         public override MembershipUser CreateUser(
-            string username, 
-            string password, 
-            string email, 
-            string passwordQuestion, 
-            string passwordAnswer, 
-            bool approved, 
-            object providerUserKey, 
+            string username,
+            string password,
+            string email,
+            string passwordQuestion,
+            string passwordAnswer,
+            bool approved,
+            object providerUserKey,
             out MembershipCreateStatus status)
         {
             this.ReadMembershipDataStore();
@@ -337,18 +696,18 @@
 
             status = MembershipCreateStatus.Success;
             var user = new MembershipUser(
-                this.Name, 
-                username, 
-                username, 
-                email, 
-                passwordQuestion, 
-                passwordPrep, 
-                approved, 
-                false, 
-                DateTime.Now, 
-                DateTime.Now, 
-                DateTime.Now, 
-                DateTime.Now, 
+                this.Name,
+                username,
+                username,
+                email,
+                passwordQuestion,
+                passwordPrep,
+                approved,
+                false,
+                DateTime.Now,
+                DateTime.Now,
+                DateTime.Now,
+                DateTime.Now,
                 DateTime.MaxValue);
             this.users[Blog.CurrentInstance.Id].Add(username, user);
             return user;
@@ -847,7 +1206,8 @@
                         if (b.IsPrimary || b.IsDeleted || !b.IsActive)
                             continue;
 
-                        string path = HostingEnvironment.MapPath(Path.Combine(Blog.CurrentInstance.StorageLocation, "blogs", b.Name, "users.xml"));
+                        string relativePath = Path.Combine(Blog.CurrentInstance.StorageLocation, "blogs", b.Name, "users.xml").TrimStart('~', '/');
+                        string path = Path.Combine(webHostEnvironment.ContentRootPath, relativePath);
 
                         if (!File.Exists(path))
                         {

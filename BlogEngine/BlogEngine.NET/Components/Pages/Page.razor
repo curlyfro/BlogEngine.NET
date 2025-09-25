@@ -1,0 +1,245 @@
+@namespace BlogEngine.NET.Components.Pages.Page
+
+@page "/page"
+@using BlogEngine.Core
+@using BlogEngine.Core.Web.Controls
+@using Resources
+@using Microsoft.AspNetCore.Http
+@using System.Text
+@inject ILogger<Page> Logger
+@inject HttpContext HttpContext
+@rendermode InteractiveServer
+
+<PageTitle>@Title</PageTitle>
+
+<div id="page" class="page-global">
+    <h2 class="page-global-title" id="h1Title">@(PageItem?.Title)</h2>
+    <div id="divText" @((MarkupString)DivTextContent)></div>
+    @((MarkupString)AdminLinks)
+    
+    @if (BlogSettings.Instance.CommentProvider == BlogSettings.CommentsBy.Disqus && BlogSettings.Instance.DisqusAddCommentsToPages)
+    {
+        <div id="disqus_box">
+            <div id="disqus_thread"></div>
+            <script type="text/javascript">
+                var disqus_url = '@PermaLink';
+                var disqus_developer = '@(BlogSettings.Instance.DisqusDevMode ? 1 : 0)';
+                (function() {
+                    var dsq = document.createElement('script'); dsq.type = 'text/javascript'; dsq.async = true;
+                    dsq.src = 'http://@(BlogSettings.Instance.DisqusWebsiteName).disqus.com/embed.js';
+                    (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(dsq);
+                })();
+            </script>
+            <noscript>Please enable JavaScript to view the <a href="http://disqus.com/?ref_noscript=@(BlogSettings.Instance.DisqusWebsiteName)">comments powered by Disqus.</a></noscript>
+            <a href="http://disqus.com" class="dsq-brlink">blog comments powered by <span class="logo-disqus">Disqus</span></a>
+        </div>
+    }
+</div>
+
+@code {
+    private string Title { get; set; }
+    private string DivTextContent { get; set; } = string.Empty;
+    private RequestDelegate _next = null;
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "id")]
+    public string Id { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "deletepage")]
+    public string DeletePageId { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (!string.IsNullOrEmpty(DeletePageId) && DeletePageId.Length == 36)
+        {
+            DeletePage(new Guid(DeletePageId));
+        }
+
+        Guid id = GetPageId();
+        if (id != Guid.Empty)
+        {
+            ServePage(id);
+            AddMetaTags();
+        }
+        else
+        {
+            NavigationManager.NavigateTo(Utils.RelativeWebRoot);
+        }
+
+        base.OnInitialized();
+    }
+
+    protected Guid GetPageId()
+    {
+        Guid result;
+        return !string.IsNullOrEmpty(Id) && Guid.TryParse(Id, out result) ? result : Guid.Empty;
+    }
+
+    /// <summary>
+    /// Serves the page to the containing DIV tag on the page.
+    /// </summary>
+    /// <param name="id">
+    /// The id of the page to serve.
+    /// </param>
+    private void ServePage(Guid id)
+    {
+        var pg = this.PageItem;
+
+        if (pg == null || (!pg.IsVisible))
+        {
+            NavigationManager.NavigateTo($"{Utils.RelativeWebRoot}error404.aspx", true);
+            return;
+        }
+
+        Title = System.Net.WebUtility.HtmlEncode(pg.Title);
+
+        var arg = new ServingEventArgs(pg.Content, ServingLocation.SinglePage);
+        BlogEngine.Core.Page.OnServing(pg, arg);
+
+        if (arg.Cancel)
+        {
+            NavigationManager.NavigateTo("error404.aspx", true);
+        }
+
+        if (arg.Body.Contains("[usercontrol", StringComparison.OrdinalIgnoreCase))
+        {
+            // In Blazor, we would need a different approach to inject user controls
+            // This is a placeholder for the functionality
+            DivTextContent = arg.Body;
+        }
+        else
+        {
+            DivTextContent = arg.Body;
+        }
+    }
+
+    /// <summary>
+    /// Adds the meta tags and title to the HTML header.
+    /// </summary>
+    private void AddMetaTags()
+    {
+        if (PageItem == null)
+            return;
+
+        Title = System.Net.WebUtility.HtmlEncode(PageItem.Title);
+        // In Blazor, meta tags would be handled differently
+        // This is a placeholder for the functionality
+    }
+
+    /// <summary>
+    /// Deletes the page.
+    /// </summary>
+    /// <param name="id">
+    /// The page id.
+    /// </param>
+    private void DeletePage(Guid id)
+    {
+        var page = BlogEngine.Core.Page.GetPage(id);
+        if (page == null)
+        {
+            return;
+        }
+        if (!page.CanUserDelete)
+        {
+            NavigationManager.NavigateTo(Utils.RelativeWebRoot);
+            return;
+        }
+        if (page.HasChildPages)
+        {
+            return;
+        }
+        page.Delete();
+        page.Save();
+        NavigationManager.NavigateTo(Utils.RelativeWebRoot, true);
+    }
+
+    private BlogEngine.Core.Page _page;
+    private bool _pageLoaded;
+    
+    /// <summary>
+    ///     The Page instance to render on the page.
+    /// </summary>
+    public BlogEngine.Core.Page PageItem
+    {
+        get
+        {
+            if (!_pageLoaded)
+            {
+                _pageLoaded = true;
+                Guid id = GetPageId();
+                if (id != Guid.Empty)
+                {
+                    _page = BlogEngine.Core.Page.GetPage(id);
+                }
+            }
+
+            return _page;
+        }
+    }
+
+    /// <summary>
+    ///     Gets the admin links to edit and delete a page.
+    /// </summary>
+    /// <value>The admin links.</value>
+    public string AdminLinks
+    {
+        get
+        {
+            if (!Security.IsAuthenticated || PageItem == null)
+            {
+                return string.Empty;
+            }
+
+            var sb = new StringBuilder();
+
+            if (this.PageItem.CanUserEdit)
+            {
+                if (sb.Length > 0) { sb.Append(" | "); }
+
+                sb.AppendFormat(
+                    "<a href=\"{0}admin/app/editor/editpage.cshtml?id={1}\">{2}</a>",
+                    Utils.RelativeWebRoot,
+                    this.PageItem.Id,
+                    labels.edit);
+            }
+
+            if (this.PageItem.CanUserDelete && !this.PageItem.HasChildPages)
+            {
+                if (sb.Length > 0) { sb.Append(" | "); }
+
+                sb.AppendFormat(
+                    String.Concat("<a href=\"javascript:void(0);\" onclick=\"if (confirm('", labels.areYouSureDeletePage, "')) location.href='?deletepage={0}'\">{1}</a>"),
+                    this.PageItem.Id,
+                    labels.delete);
+            }
+
+            if (sb.Length > 0)
+            {
+                sb.Insert(0, "<div id=\"admin\">");
+                sb.Append("</div>");
+            }
+
+            return sb.ToString();
+        }
+    }
+
+    /// <summary>
+    /// Gets PermaLink.
+    /// </summary>
+    public string PermaLink
+    {
+        get
+        {
+            return $"{Utils.AbsoluteWebRoot}page?id={PageItem?.Id}";
+        }
+    }
+
+    [Inject]
+    private NavigationManager NavigationManager { get; set; }
+
+    public Page(RequestDelegate next)
+    {
+        _next = next;
+    }
+}

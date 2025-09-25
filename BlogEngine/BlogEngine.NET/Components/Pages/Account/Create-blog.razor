@@ -1,0 +1,132 @@
+@page "/Account/create-blog"
+@namespace BlogEngine.NET.Components.Pages
+@rendermode InteractiveServer
+@using BlogEngine.Core
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.Extensions.Logging
+@using System.Web.Security
+@using Microsoft.AspNetCore.Http
+@inject ILogger<Create_blog> Logger
+@inject NavigationManager NavigationManager
+@inject IHttpContextAccessor HttpContextAccessor
+
+<h1 class="account-title">@Resources.labels.createBlog</h1>
+<div class="account-body">
+    <EditForm Model="@this" OnValidSubmit="CreateUserButton_Click" id="createBlogForm">
+        <div class="form-group first-child ltr-dir">
+            <label class="label-up">@BlogEngine.Core.Utils.AbsoluteWebRoot<span id="blogId" style="font-weight: bold">@BlogName</span></label>
+            <InputText @bind-Value="BlogName" class="textEntry form-control" />
+        </div>
+        <div class="form-group">
+            <label class="label-up" for="UserName">@Resources.labels.userName:</label>
+            <InputText @bind-Value="UserName" class="textEntry form-control ltr-dir" />
+        </div>
+        <div class="form-group">
+            <label class="label-up" for="Email">@Resources.labels.email:</label>
+            <InputText @bind-Value="Email" class="textEntry form-control ltr-dir" />
+        </div>
+        <div class="form-group">
+            <label class="label-up" for="Password">@String.Format(Resources.labels.passwordMinimumCharacters, 6)</label>
+            <InputText @bind-Value="Password" type="password" class="passwordEntry form-control ltr-dir" />
+        </div>
+        <div class="form-group">
+            <label class="label-up" for="ConfirmPassword">@Resources.labels.confirmPassword:</label>
+            <InputText @bind-Value="ConfirmPassword" type="password" class="passwordEntry form-control ltr-dir" />
+        </div>
+
+        <!-- Recaptcha would need to be implemented with a custom component -->
+        <RecaptchaControl @ref="recaptcha" />
+
+        <button type="submit" class="btn btn-success btn-block" @onclick="@(() => ValidateNewBlog())">Create</button>
+    </EditForm>
+</div>
+
+@code {
+    // MainLayout reference removed until proper layout component is created
+    private bool showStatus = false;
+    private string statusMessage = "";
+    private string statusType = "";
+
+    private string BlogName { get; set; }
+    private string UserName { get; set; }
+    private string Email { get; set; }
+    private string Password { get; set; }
+    private string ConfirmPassword { get; set; }
+    private RecaptchaControl recaptcha;
+    private RequestDelegate _next = null;
+
+    protected override void OnInitialized()
+    {
+        if (!BlogSettings.Instance.CreateBlogOnSelfRegistration || !BlogEngine.Core.Blog.CurrentInstance.IsPrimary)
+        {
+            NavigationManager.NavigateTo("login");
+        }
+    }
+
+    private bool ValidateNewBlog()
+    {
+        // Client-side validation logic would go here
+        return true;
+    }
+
+    private void CreateUserButton_Click()
+    {
+        string blogName = BlogName?.Trim().ToLower();
+
+        string msg = CreateNewBlog();
+
+        if (string.IsNullOrEmpty(msg))
+        {
+            NavigationManager.NavigateTo(Utils.ApplicationRelativeWebRoot + blogName);
+        }
+        else
+        {
+            // Display status message directly in this component
+            statusType = "warning";
+            statusMessage = msg;
+            showStatus = true;
+        }
+    }
+
+    private string CreateNewBlog()
+    {
+        string message = string.Empty;
+        BlogEngine.Core.Blog blog = null;
+
+        if (!BlogGenerator.ValidateProperties(BlogName, UserName, Email, out message))
+        {
+            if (string.IsNullOrWhiteSpace(message)) { message = "Validation for new blog failed."; }
+            return message;
+        }
+
+        // recaptcha check
+        if (recaptcha != null)
+        {
+            recaptcha.Validate();
+
+            if (!recaptcha.IsValid)
+            {
+                message = "Captcha invalid.";
+                return message;
+            }
+        }
+
+        blog = BlogGenerator.CreateNewBlog(BlogName, UserName, Email, Password, out message);
+
+        if (blog == null || !string.IsNullOrWhiteSpace(message))
+        {
+            return message ?? "Failed to create the new blog.";
+        }
+
+        return message;
+    }
+
+    // Constructor
+    public Create_blog() { }
+
+    // Constructor with dependency
+    public Create_blog(RequestDelegate next)
+    {
+        _next = next;
+    }
+}

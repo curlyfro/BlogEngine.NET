@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Themeable class for displaying WidgetBase derived controls.
 // </summary>
@@ -6,15 +6,15 @@
 
 namespace App_Code.Controls
 {
-    using System;
-    using System.IO;
-    using System.Text;
-    using System.Threading;
-    using System.Web.UI;
-    using System.Web.Hosting;
-    using BlogEngine.Core;
+using System;
+using System.IO;
+using System.Text;
+using System.Threading;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using BlogEngine.Core;
 
-    using Resources;
+using Resources;
 
     /// <summary>
     /// Themeable class for displaying WidgetBase derived controls.
@@ -23,13 +23,18 @@ namespace App_Code.Controls
     /// WidgetContainer is meant to be the themeable parent class of any control that derives from WidgetBase. This way a theme can automatically
     /// apply some basic styling to the way widgets are displayed without having to edit each one or edit the WidgetBase class to change the
     /// rendered output.
-    /// Inherited WidgetContainers must contain a control named phWidgetBody. This is the control that the WidgetContainer's child Widget is 
+    /// Inherited WidgetContainers must contain a control named phWidgetBody. This is the control that the WidgetContainer's child Widget is
     /// injected inside of. phWidgetBody just needs to derive from Control to work, leaving flexibility for anyone creating a theme.
-    /// If phWidgetBody isn't found, an exception isn't thrown, but a warning label is applied to the page. 
+    /// If phWidgetBody isn't found, an exception isn't thrown, but a warning label is applied to the page.
     /// </remarks>
-    public abstract class WidgetContainer : UserControl
+    public abstract class WidgetContainer : ComponentBase
     {
         #region "Properties"
+
+        /// <summary>
+        /// Gets or sets a value indicating whether the widget container is visible.
+        /// </summary>
+        public bool Visible { get; set; } = true;
 
         /// <summary>
         /// Gets or sets the Widget this WidgetContainer holds.
@@ -70,14 +75,13 @@ namespace App_Code.Controls
         }
 
         #endregion
-        
+
         /// <summary>
-        /// Raises the <see cref="E:System.Web.UI.Control.Load"/> event.
+        /// Initializes the component.
         /// </summary>
-        /// <param name="e">The <see cref="T:System.EventArgs"/> object that contains the event data.</param>
-        protected override void OnLoad(EventArgs e)
+        protected override void OnInitialized()
         {
-            base.OnLoad(e);
+            base.OnInitialized();
             ProcessLoad();
         }
 
@@ -91,34 +95,26 @@ namespace App_Code.Controls
 
             // phWidgetBody is the control that the Widget control
             // gets added to.
-            var widgetBody = this.FindControl("phWidgetBody");
+            // For Blazor components, we can't directly manipulate Controls collection
+            // This will need to be reimplemented in Blazor rendering model
+            // The widget rendering will need to be done through the Razor markup
 
-            if (widgetBody != null)
-            {
-                widgetBody.Controls.Add(this.Widget);
-            }
-            else
-            {
-                var warn = new LiteralControl
-                {
-                    Text = "Unable to find control with id \"phWidgetBody\" in theme's WidgetContainer."
-                };
-                this.Controls.Add(warn);
-            }
+            _processedLoad = true;
 
             _processedLoad = true;
         }
 
         /// <summary>
-        /// Raises the <see cref="E:System.Web.UI.Control.PreRender"/> event.
+        /// Called when parameters are set.
         /// </summary>
-        /// <param name="e">An <see cref="T:System.EventArgs"/> object that contains the event data.</param>
-        protected override void OnPreRender(EventArgs e)
+        protected override void OnParametersSet()
         {
-            base.OnPreRender(e);
+            base.OnParametersSet();
 
             // Hide the container if the Widget is null or also not visible.
-            this.Visible = (this.Widget != null) && this.Widget.Visible;
+            // Use dynamic to handle the case where Visible property might not be available
+            this.Visible = (this.Widget != null) &&
+                ((dynamic)this.Widget).Visible;
         }
 
         /// <summary>
@@ -179,12 +175,11 @@ namespace App_Code.Controls
             WidgetBase widgetControl, bool widgetContainerExists,
             string widgetContainerVirtualPath)
         {
-            // If a custom WidgetContainer can't be found, create a new DefaultWidgetContainer instance as it
-            // provides backwards compatibility with existing themes that may have depended on WidgetBase's
-            // old rendering method.
-            var widgetContainer = widgetContainerExists ? (WidgetContainer)widgetControl.Page.LoadControl(widgetContainerVirtualPath) : new DefaultWidgetContainer();
+            // This method needs to be reimplemented for Blazor
+            // In Blazor, components are not loaded with LoadControl
 
-            widgetContainer.ID = "widgetContainer" + widgetControl.ID;
+            // For now, return a default container
+            var widgetContainer = new DefaultWidgetContainer();
             widgetContainer.Widget = widgetControl;
 
             return widgetContainer;
@@ -210,9 +205,9 @@ namespace App_Code.Controls
         /// <summary>
         /// The widgetBody instance needed by all WidgetContainers.
         /// </summary>
-        private readonly System.Web.UI.WebControls.PlaceHolder widgetBody = new System.Web.UI.WebControls.PlaceHolder
+        private readonly object widgetBody = new object
             {
-                ID = "phWidgetBody" 
+                // Using a simple object as placeholder since System.Web.UI.WebControls.PlaceHolder is not available
             };
 
         /// <summary>
@@ -220,14 +215,18 @@ namespace App_Code.Controls
         /// </summary>
         internal DefaultWidgetContainer()
         {
-            this.Controls.Add(this.widgetBody);
+            // In Blazor, controls are not added to a Controls collection
+            // The widgetBody will be referenced in the component's rendering logic
         }
 
+        // In Blazor, rendering is done through the component's BuildRenderTree method
+        // or through Razor markup. This method is no longer used.
+
         /// <summary>
-        /// Sends server control content to a provided <see cref="T:System.Web.UI.HtmlTextWriter"/> object, which writes the content to be rendered on the client.
+        /// Builds the widget container markup
         /// </summary>
-        /// <param name="writer">The <see cref="T:System.Web.UI.HtmlTextWriter"/> object that receives the server control content.</param>
-        protected override void Render(HtmlTextWriter writer)
+        /// <returns>The HTML markup for the widget</returns>
+        protected string RenderWidget()
         {
             if (this.Widget == null)
             {
@@ -252,11 +251,11 @@ namespace App_Code.Controls
             }
 
             sb.Append("<div class=\"content\">");
+            // Widget content would be rendered here
+            sb.Append("</div>");
+            sb.Append("</div>");
 
-            writer.Write(sb.ToString());
-            base.Render(writer);
-            writer.Write("</div>");
-            writer.Write("</div>");
+            return sb.ToString();
         }
     }
 }

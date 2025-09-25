@@ -2,23 +2,24 @@
 @using BlogEngine.Core
 <!DOCTYPE html>
 @{
+    var context = Context;
     if (!Security.IsAuthorizedTo(Rights.EditOwnPosts))
     {
         Security.RedirectForUnauthorizedRequest();
     }
     string loginUrl = Href(Utils.RelativeWebRoot + "Account/login.aspx");
     var userRights = string.Join("','", Security.CurrentUserRights().Select(r => r.Flag).ToArray());
-    var id = Request["id"];
-    var returnUrl = Request["return"];
+    var id = context.Request.Query["id"].ToString();
+    var returnUrl = context.Request.Query["return"].ToString();
     if (string.IsNullOrEmpty(returnUrl)) { returnUrl = Utils.RelativeWebRoot + "admin/#/content"; }
     var imgHandler = "image.axd?picture=";
-    if (string.IsNullOrEmpty(Blog.CurrentInstance.StorageContainerName))
+    if (string.IsNullOrEmpty(BlogEngine.Core.Blog.CurrentInstance.StorageContainerName))
     {
-        imgHandler = Blog.CurrentInstance.RelativeWebRoot + imgHandler;
+        imgHandler = BlogEngine.Core.Blog.CurrentInstance.RelativeWebRoot + imgHandler;
     }
     else
     {
-        imgHandler = Blog.CurrentInstance.RelativeWebRoot + Blog.CurrentInstance.StorageContainerName + "/" + imgHandler;
+        imgHandler = BlogEngine.Core.Blog.CurrentInstance.RelativeWebRoot + BlogEngine.Core.Blog.CurrentInstance.StorageContainerName + "/" + imgHandler;
     }
 }
 <html data-ng-app="blogAdmin">

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Web.Caching;
 
@@ -12,7 +12,7 @@ namespace BlogEngine.Core.Providers.CacheProvider
         private readonly Cache _cache;
         private readonly string _keyPrefix = Blog.CurrentInstance.Id + "_";
         /// <summary>
-        /// 
+        ///
         /// </summary>
         /// <param name="cache"></param>
         public CacheProvider(Cache cache)
@@ -33,7 +33,7 @@ namespace BlogEngine.Core.Providers.CacheProvider
         /// </summary>
         public override long EffectivePercentagePhysicalMemoryLimit
         {
-            get { return _cache.EffectivePercentagePhysicalMemoryLimit; }
+            get { return 0; } // Not supported in ASP.NET Core
         }
 
         /// <summary>
@@ -41,7 +41,7 @@ namespace BlogEngine.Core.Providers.CacheProvider
         /// </summary>
         public override long EffectivePrivateBytesLimit
         {
-            get { return _cache.EffectivePrivateBytesLimit; }
+            get { return 0; } // Not supported in ASP.NET Core
         }
 
         /// <summary>
@@ -93,7 +93,7 @@ namespace BlogEngine.Core.Providers.CacheProvider
         /// <returns></returns>
         public override IDictionaryEnumerator GetEnumerator()
         {
-            return _cache.GetEnumerator();
+            return (IDictionaryEnumerator)_cache.GetEnumerator();
         }
 
         /// <summary>

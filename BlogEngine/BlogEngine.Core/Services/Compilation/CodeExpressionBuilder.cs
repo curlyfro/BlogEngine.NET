@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Code Expression Builder
 // </summary>
@@ -6,9 +6,7 @@
 
 namespace BlogEngine.Core.Compilation
 {
-    using System.CodeDom;
-    using System.Web.Compilation;
-    using System.Web.UI;
+using System.CodeDom;
 
     /// <summary>
     /// Code Expression Builder
@@ -23,9 +21,7 @@ namespace BlogEngine.Core.Compilation
     ///         &lt;/expressionBuilders&gt;
     ///     &lt;/compilation&gt;
     /// </example>
-    [ExpressionPrefix("Code")]
-    [ExpressionEditor("BlogEngine.Core.Compilation.Design.CodeExpressionEditor, BlogEngine.Core")]
-    public class CodeExpressionBuilder : ExpressionBuilder
+    public class CodeExpressionBuilder
     {
         #region Public Methods
 
@@ -36,7 +32,7 @@ namespace BlogEngine.Core.Compilation
         /// The object that represents information about the property bound to by the expression.
         /// </param>
         /// <param name="parsedData">
-        /// The object containing parsed data as returned by <see cref="M:System.Web.Compilation.ExpressionBuilder.ParseExpression(System.String,System.Type,System.Web.Compilation.ExpressionBuilderContext)"/>.
+        /// The object containing parsed data as returned by ParseExpression method.
         /// </param>
         /// <param name="context">
         /// Contextual information for the evaluation of the expression.
@@ -44,10 +40,10 @@ namespace BlogEngine.Core.Compilation
         /// <returns>
         /// A <see cref="T:System.CodeDom.CodeExpression"/> that is used for property assignment.
         /// </returns>
-        public override CodeExpression GetCodeExpression(
-            BoundPropertyEntry entry, object parsedData, ExpressionBuilderContext context)
+        public CodeExpression GetCodeExpression(
+            object entry, object parsedData, object context)
         {
-            return new CodeSnippetExpression(entry.Expression.Trim());
+            return new CodeSnippetExpression(entry.ToString().Trim());
         }
 
         #endregion

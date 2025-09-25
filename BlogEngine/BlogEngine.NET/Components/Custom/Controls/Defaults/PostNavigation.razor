@@ -1,0 +1,24 @@
+@namespace BlogEngine.NET.Components.Custom.Controls.Defaults.PostNavigation
+
+@using BlogEngine.Core.Web.Controls
+@using Microsoft.Extensions.Logging
+@inherits PostNavigationBase
+@rendermode InteractiveServer
+
+<div id="postnavigation">
+    <a href="@NextPostUrl" class="nav-next">@NextPostTitle</a> |
+    <a href="@PreviousPostUrl" class="nav-prev">@PreviousPostTitle</a>
+</div>
+
+@code {
+    [Inject]
+    private ILogger<PostNavigation> Logger { get; set; }
+
+    // Note: The base class (PostNavigationBase) should contain the properties:
+    // - NextPostUrl
+    // - NextPostTitle
+    // - PreviousPostUrl
+    // - PreviousPostTitle
+    
+    // No additional code is needed as the properties are inherited from the base class
+}

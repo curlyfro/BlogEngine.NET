@@ -1,7 +1,36 @@
 ﻿@using BlogEngine.NET.Custom.Widgets
 @{
     // check if edit exists, no need to process
-    if (Request.HttpMethod == "HEAD") { return; }
+    if (Context.Request.Method == "HEAD") { return; }
+
+    // Custom validation implementation
+    Dictionary<string, List<string>> validationErrors = new Dictionary<string, List<string>>();
+
+    void AddValidation(string field, string errorMessage, Func<string, bool> validator)
+    {
+        if (Context.Request.HasFormContentType)
+        {
+            string value = Context.Request.Form[field].ToString();
+            if (!validator(value))
+            {
+                if (!validationErrors.ContainsKey(field))
+                    validationErrors[field] = new List<string>();
+                validationErrors[field].Add(errorMessage);
+            }
+        }
+    }
+
+    bool IsValidationValid()
+    {
+        return validationErrors.Count == 0;
+    }
+
+    IHtmlContent ValidationMessage(string fieldName)
+    {
+        if (validationErrors.ContainsKey(fieldName) && validationErrors[fieldName].Count > 0)
+            return new HtmlString($"<span class=\"field-validation-error text-danger\">{validationErrors[fieldName][0]}</span>");
+        return HtmlString.Empty;
+    }
 
     var NumberOfLinks = 10;
     var TitleAdd = "";
@@ -9,29 +38,27 @@
     var targetNew = false;
     var hdnId = "";
 
-    var widgetId = Request.QueryString["id"];
+    var widgetId = Context.Request.Query["id"].ToString();
     var updateLink = BlogEngine.Core.Utils.RelativeWebRoot +
         "Custom/Widgets/LinkList/edit.cshtml?id=" + widgetId;
     var settings = Common.GetSettings(widgetId);
     var linkList = new LinkList(widgetId);
 
-    Validation.Add("txtNumberOfLinks",
-        Validator.Required("Field is required"),
-        Validator.Integer("Field is numeric")
-    );
+    AddValidation("txtNumberOfLinks", "Field is required", value => !string.IsNullOrWhiteSpace(value));
+    AddValidation("txtNumberOfLinks", "Field is numeric", value => int.TryParse(value, out _));
 
-    if (Request.Form["btnAdd"] != null || Request.Form["btnUpdate"] != null)
+    if (Context.Request.HasFormContentType && (Context.Request.Form.ContainsKey("btnAdd") || Context.Request.Form.ContainsKey("btnUpdate")))
     {
-        Validation.Add("txtTitle", Validator.Required("Field is required"));
-        Validation.Add("txtUrl", Validator.Required("Field is required"));
+        AddValidation("txtTitle", "Field is required", value => !string.IsNullOrWhiteSpace(value));
+        AddValidation("txtUrl", "Field is required", value => !string.IsNullOrWhiteSpace(value));
     }
 
-    var delId = Request.QueryString["delid"];
+    var delId = Context.Request.Query["delid"].ToString();
     if (!string.IsNullOrEmpty(delId))
     {
         linkList.RemoveLink(delId);
     }
-    var editId = Request.QueryString["editid"];
+    var editId = Context.Request.Query["editid"].ToString();
     if (!string.IsNullOrEmpty(editId))
     {
         var item = linkList.GetLinkById(editId);
@@ -41,22 +68,24 @@
         hdnId = item.Id;
     }
 
-    if (IsPost)
+    if (Context.Request.Method == "POST")
     {
-        if (Validation.IsValid())
+        if (IsValidationValid())
         {
-            if (settings["numberoflinks"] != Request.Form["txtNumberOfLinks"])
+            if (Context.Request.HasFormContentType && settings["numberoflinks"] != Context.Request.Form["txtNumberOfLinks"].ToString())
             {
-                settings["numberoflinks"] = Request.Form["txtNumberOfLinks"];
+                settings["numberoflinks"] = Context.Request.Form["txtNumberOfLinks"].ToString();
                 Common.SaveSettings(settings, widgetId);
             }
-            if (Request.Form["btnAdd"] != null)
+            if (Context.Request.HasFormContentType && Context.Request.Form.ContainsKey("btnAdd"))
             {
-                linkList.SaveLink("", Request.Form["txtTitle"], Request.Form["txtUrl"], Request.Form["cbTarget"]);
+                linkList.SaveLink("", Context.Request.Form["txtTitle"].ToString(), Context.Request.Form["txtUrl"].ToString(),
+                    Context.Request.Form.ContainsKey("cbTarget") ? Context.Request.Form["cbTarget"].ToString() : "");
             }
-            if (!string.IsNullOrEmpty(Request.Form["hdnId"]))
+            if (Context.Request.HasFormContentType && Context.Request.Form.ContainsKey("hdnId") && !string.IsNullOrEmpty(Context.Request.Form["hdnId"].ToString()))
             {
-                linkList.SaveLink(Request.Form["hdnId"], Request.Form["txtTitle"], Request.Form["txtUrl"], Request.Form["cbTarget"]);
+                linkList.SaveLink(Context.Request.Form["hdnId"].ToString(), Context.Request.Form["txtTitle"].ToString(), Context.Request.Form["txtUrl"].ToString(),
+                    Context.Request.Form.ContainsKey("cbTarget") ? Context.Request.Form["cbTarget"].ToString() : "");
             }
             @:
             <script type="text/javascript">window.parent.toastr.success("Completed");</script>
@@ -87,15 +116,15 @@
                     </div>
                 </div>
             </div>
-            @Html.ValidationMessage("txtNumberOfLinks")
+            @ValidationMessage("txtNumberOfLinks")
             <hr />
             <div class="form-group">
                 <input placeholder="@Resources.labels.title" type="text" class="form-control" id="txtTitle" name="txtTitle" value="@TitleAdd" />
-                @Html.ValidationMessage("txtTitle")
+                @ValidationMessage("txtTitle")
             </div>
             <div class="form-group">
                 <input placeholder="@Resources.labels.websiteUrl" type="text" class="form-control" id="txtUrl" name="txtUrl" value="@LinkAdd" />
-                @Html.ValidationMessage("txtUrl")
+                @ValidationMessage("txtUrl")
             </div>
             <div class="row">
                 <div class="col-sm-6">
@@ -151,7 +180,7 @@
             </table>
             <input type="hidden" id="hdnId" name="hdnId" value="@hdnId" />
         </form>
-  
+
     </div>
 </body>
 </html>

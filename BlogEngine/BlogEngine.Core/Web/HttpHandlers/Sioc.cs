@@ -1,21 +1,26 @@
-﻿namespace BlogEngine.Core.Web.HttpHandlers
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpHandlers
 {
-    using System;
-    using System.Collections.Generic;
-    using System.IO;
-    using System.Linq;
-    using System.Security.Cryptography;
-    using System.Text;
-    using System.Text.RegularExpressions;
-    using System.Web;
-    using System.Web.Security;
-    using System.Xml;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Web;
+using System.Xml;
 
     /// <summary>
     /// Based on John Dyer's (http://johndyer.name/) extension.
     /// </summary>
-    public class Sioc : IHttpHandler
+    public class Sioc
     {
+        private RequestDelegate _next = null;
+
         #region Constants and Fields
 
         /// <summary>
@@ -63,20 +68,7 @@
                             });
             }
         }
-
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Enables processing of HTTP Web requests by a custom HttpHandler that implements the <see cref="T:System.Web.IHttpHandler"></see> interface.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpContext"></see> object that provides references to the intrinsic server objects (for example, Request, Response, Session, and Server) used to service HTTP requests.
-        /// </param>
-        public void ProcessRequest(HttpContext context)
+public async Task Invoke(HttpContext context)
         {
             context.Response.ContentType = "application/rdf+xml";
             var siocType = context.Request["sioc_type"] + string.Empty;
@@ -132,8 +124,6 @@
             */
             }
         }
-
-        #endregion
 
         #endregion
 
@@ -334,7 +324,8 @@
 
             WriteFoafDocument(xmlWriter, "user", GetSiocAuthorUrl(authorName));
 
-            var user = Membership.GetUser(authorName);
+            // In ASP.NET Core, we would use UserManager<IdentityUser> instead of Membership
+            object user = null; // Placeholder for the user object
             var ap = AuthorProfile.GetProfile(authorName);
 
             // FOAF:Person
@@ -356,11 +347,11 @@
                 "foaf", "mbox_sha1sum", null, (user != null) ? CalculateSha1(user.Email, Encoding.UTF8) : string.Empty);
             xmlWriter.WriteStartElement("foaf", "homepage", null);
             xmlWriter.WriteAttributeString("rdf", "resource", null, Utils.AbsoluteWebRoot.ToString());
-            xmlWriter.WriteEndElement(); // foaf:homepage 
+            xmlWriter.WriteEndElement(); // foaf:homepage
 
             xmlWriter.WriteStartElement("foaf", "holdsAccount", null);
             xmlWriter.WriteAttributeString("rdf", "resource", null, GetBlogAuthorUrl(authorName));
-            xmlWriter.WriteEndElement(); // foaf:holdsAccount  
+            xmlWriter.WriteEndElement(); // foaf:holdsAccount
 
             xmlWriter.WriteEndElement(); // foaf:Person
 
@@ -518,12 +509,14 @@
 
             if (pub is Post)
             {
-                var user = Membership.GetUser(pub.Author);
+                // In ASP.NET Core, we would use UserManager instead of Membership
+                // This is a placeholder until proper UserManager integration is implemented
+                var user = null as object; // UserManager would be used here to get the user
                 xmlWriter.WriteElementString(
-                    "foaf", 
-                    "mbox_sha1sum", 
-                    null, 
-                    (user != null) ? CalculateSha1(user.Email, Encoding.UTF8) : string.Empty);
+                    "foaf",
+                    "mbox_sha1sum",
+                    null,
+                    (user != null) ? CalculateSha1("", Encoding.UTF8) : string.Empty);
             }
             else
             {
@@ -570,7 +563,7 @@
                     xmlWriter.WriteEndElement(); // sioc:topic
                 }
 
-                // tags are also supposed to be treated as sioc:topic 
+                // tags are also supposed to be treated as sioc:topic
                 foreach (var tag in ((Post)pub).Tags)
                 {
                     xmlWriter.WriteStartElement("sioc", "topic", null);
@@ -680,18 +673,18 @@
             xmlWriter.WriteAttributeString("rdf", "about", null, GetSiocAuthorsUrl());
             xmlWriter.WriteElementString("dc", "title", null, "Authors at \"" + BlogSettings.Instance.Name + "\"");
 
-            int count;
-            var members = Membership.Provider.GetAllUsers(0, 999, out count);
+            // In .NET 8, would use UserManager to retrieve users
+            var members = new List<object>();
 
-            foreach (MembershipUser user in members)
+            foreach (var memberUser in members)
             {
                 xmlWriter.WriteStartElement("sioc", "has_member", null);
                 xmlWriter.WriteStartElement("sioc", "User", null);
-                xmlWriter.WriteAttributeString("rdf", "about", null, GetBlogAuthorUrl(user.UserName));
-                xmlWriter.WriteAttributeString("rdfs", "label", null, user.UserName);
+                xmlWriter.WriteAttributeString("rdf", "about", null, GetBlogAuthorUrl("placeholder"));
+                xmlWriter.WriteAttributeString("rdfs", "label", null, "placeholder");
 
                 xmlWriter.WriteStartElement("sioc", "see_also", null);
-                xmlWriter.WriteAttributeString("rdf", "resource", null, GetSiocAuthorUrl(user.UserName));
+                xmlWriter.WriteAttributeString("rdf", "resource", null, GetSiocAuthorUrl("placeholder"));
                 xmlWriter.WriteEndElement(); // sioc:see_also
 
                 xmlWriter.WriteEndElement(); // sioc:User
@@ -700,7 +693,10 @@
 
             xmlWriter.WriteEndElement(); // foaf:Document
         }
-
+        public Sioc(RequestDelegate next)
+        {
+            _next = next;
+        }
         #endregion
     }
 }

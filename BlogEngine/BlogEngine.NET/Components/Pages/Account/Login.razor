@@ -1,0 +1,151 @@
+@namespace BlogEngine.NET.Components.Pages.Account.Login
+
+@page "/Account/login"
+@rendermode InteractiveServer
+@using Microsoft.Extensions.Logging
+@using System
+@using System.Web
+@using BlogEngine.Core
+@using Resources
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.Components.Forms
+@inject ILogger<Login> Logger
+@inject NavigationManager NavigationManager
+
+<PageTitle>Login</PageTitle>
+
+<h1 class="account-title">
+    @labels.login
+</h1>
+<div class="account-body">
+    <EditForm Model="@loginModel" OnValidSubmit="HandleValidSubmit" id="LoginForm">
+        <DataAnnotationsValidator />
+        <div class="form-group">
+            <label>Username</label>
+            <InputText id="UserName" @bind-Value="loginModel.UserName" class="textEntry ltr-dir" />
+        </div>
+        <div class="form-group">
+            <label>Password</label>
+            <InputText id="Password" @bind-Value="loginModel.Password" type="password" class="passwordEntry ltr-dir" />
+        </div>
+        <div class="form-group with-icon">
+            <span class="icon-form-group">
+                <InputCheckbox id="RememberMe" @bind-Value="loginModel.RememberMe" />
+            </span>
+            <label for="RememberMe" class="label-title">@Resources.labels.rememberMe</label>
+        </div>
+        <button type="submit" id="LoginButton" class="btn btn-success btn-block btn-lg" @onclick="@(() => ValidateLogin())">@Resources.labels.login</button>
+        <div class="small-link">
+            @if (BlogSettings.Instance.EnablePasswordReset)
+            {
+                <a href="@(Utils.RelativeWebRoot + "Account/password-retrieval")" class="text-muted">@Resources.labels.forgotPassword</a>
+            }
+        </div>
+    </EditForm>
+</div>
+
+@if (BlogEngine.Core.BlogSettings.Instance.EnableSelfRegistration)
+{
+    <hr />
+    <div id="LoginRegister" class="text-center account-body text-uppercase">
+        @Resources.labels.dontHaveAccount
+        <a href="@registerUrl">@labels.createNow</a>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(statusMessage))
+{
+    <div class="alert alert-warning">
+        @statusMessage
+    </div>
+}
+
+@code {
+    private LoginModel loginModel = new LoginModel();
+    private string registerUrl;
+    private string statusMessage;
+
+    protected override void OnInitialized()
+    {
+        var returnUrl = NavigationManager.Uri.Contains("ReturnUrl=")
+            ? HttpUtility.UrlEncode(NavigationManager.Uri.Substring(NavigationManager.Uri.IndexOf("ReturnUrl=") + 10))
+            : "";
+
+        registerUrl = Utils.RelativeWebRoot + "Account/register" + (!string.IsNullOrEmpty(returnUrl) ? "?ReturnUrl=" + returnUrl : "");
+
+        var uri = new Uri(NavigationManager.Uri);
+        if (uri.Query == "?logoff")
+        {
+            Security.SignOut();
+
+            var referrer = NavigationManager.Uri;
+            if (!string.IsNullOrEmpty(referrer) &&
+                referrer != NavigationManager.Uri &&
+                !referrer.Contains("/admin/", StringComparison.OrdinalIgnoreCase))
+            {
+                NavigationManager.NavigateTo(referrer);
+            }
+            else
+            {
+                NavigationManager.NavigateTo(BlogEngine.Core.Utils.RelativeWebRoot);
+            }
+            return;
+        }
+
+        if (Security.IsAuthenticated)
+        {
+            return;
+        }
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Focus on username field would be handled by JS interop in a real implementation
+        }
+    }
+
+    private bool ValidateLogin()
+    {
+        // Client-side validation logic would go here
+        return true;
+    }
+
+    private void HandleValidSubmit()
+    {
+        try
+        {
+            if (Security.AuthenticateUser(loginModel.UserName, loginModel.Password, loginModel.RememberMe))
+            {
+                var uri = new Uri(NavigationManager.Uri);
+                var returnUrl = HttpUtility.ParseQueryString(uri.Query).Get("ReturnUrl");
+                NavigationManager.NavigateTo(!string.IsNullOrEmpty(returnUrl) ? returnUrl : "/");
+            }
+            else
+            {
+                statusMessage = Resources.labels.loginFailed;
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error during login attempt");
+            statusMessage = "An error occurred during login";
+            StateHasChanged();
+        }
+    }
+
+    public class LoginModel
+    {
+        public string UserName { get; set; }
+        public string Password { get; set; }
+        public bool RememberMe { get; set; }
+    }
+}
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.getElementById('UserName')?.focus();
+    });
+</script>

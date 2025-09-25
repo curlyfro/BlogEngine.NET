@@ -1,7 +1,8 @@
-﻿using BlogEngine.Core.Data.Contracts;
+using BlogEngine.Core.Data.Contracts;
 using BlogEngine.Core.Data.Models;
 using BlogEngine.Core.Data.Services;
 using BlogEngine.Core.Data.ViewModels;
+using Microsoft.AspNetCore.Identity;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -40,10 +41,10 @@ namespace BlogEngine.Core.Data
                 {
                     comments.AddRange(p.Comments);
                 }
-            }  
+            }
             foreach (var c in comments)
             {
-                items.Add(Json.GetComment(c, comments));               
+                items.Add(Json.GetComment(c, comments));
             }
             vm.Items = items;
 
@@ -95,7 +96,7 @@ namespace BlogEngine.Core.Data
                     c.Author = profile.DisplayName;
                 }
 
-                c.Email = Membership.Provider.GetUser(Security.CurrentUser.Identity.Name, true).Email;
+                c.Email = Security.CurrentUser.Identity.Name; // Replace with UserManager implementation when available
                 c.IP = Utils.GetClientIP();
                 c.DateCreated = DateTime.Now;
                 c.Parent = post;

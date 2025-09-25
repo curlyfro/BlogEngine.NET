@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   If the visitor arrives through a search engine, this control
 //   will display an in-site search result based on the same search term.
@@ -7,19 +7,22 @@
 
 namespace App_Code.Controls
 {
-    using System.Collections.Generic;
-    using System.Text;
-    using System.Text.RegularExpressions;
-    using System.Web;
-    using System.Web.UI;
+using System.Collections.Generic;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Web;
+using System.Web.UI;
+using System.IO;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Http;
 
-    using BlogEngine.Core;
+using BlogEngine.Core;
 
     /// <summary>
     /// If the visitor arrives through a search engine, this control
     ///     will display an in-site search result based on the same search term.
     /// </summary>
-    public class SearchOnSearch : Control
+    public class SearchOnSearch : ComponentBase
     {
         #region Constants and Fields
 
@@ -27,6 +30,12 @@ namespace App_Code.Controls
         /// The rx search term.
         /// </summary>
         private static readonly Regex RxSearchTerm;
+
+        /// <summary>
+        /// The HTTP context accessor.
+        /// </summary>
+        [Inject]
+        private IHttpContextAccessor HttpContextAccessor { get; set; }
 
         #endregion
 
@@ -68,9 +77,9 @@ namespace App_Code.Controls
         {
             get
             {
-                if (this.Context.Request.UrlReferrer != null)
+                if (HttpContextAccessor?.HttpContext?.Request.Headers.Referer.Count > 0)
                 {
-                    var referrer = this.Context.Request.UrlReferrer.ToString().ToLowerInvariant();
+                    var referrer = HttpContextAccessor.HttpContext.Request.Headers.Referer.ToString().ToLowerInvariant();
                     return RxSearchTerm.IsMatch(referrer);
                 }
 
@@ -88,7 +97,7 @@ namespace App_Code.Controls
         /// <param name="writer">
         /// The writer.
         /// </param>
-        public override void RenderControl(HtmlTextWriter writer)
+        public void RenderControl(TextWriter writer)
         {
             var html = this.Html();
             if (html != null)
@@ -131,10 +140,10 @@ namespace App_Code.Controls
         /// </returns>
         private string Html()
         {
-            if (this.Context.Request.UrlReferrer != null &&
-                !this.Context.Request.UrlReferrer.ToString().Contains(Utils.AbsoluteWebRoot.ToString()) && this.IsSearch)
+            if (HttpContextAccessor?.HttpContext?.Request.Headers.Referer.Count > 0 &&
+                !HttpContextAccessor.HttpContext.Request.Headers.Referer.ToString().Contains(Utils.AbsoluteWebRoot.ToString()) && this.IsSearch)
             {
-                var referrer = this.Context.Request.UrlReferrer.ToString().ToLowerInvariant();
+                var referrer = HttpContextAccessor.HttpContext.Request.Headers.Referer.ToString().ToLowerInvariant();
                 var searchTerm = GetSearchTerm(referrer);
                 var items = Search.Hits(searchTerm, false);
                 return items.Count == 0 ? null : this.WriteHtml(items, searchTerm);

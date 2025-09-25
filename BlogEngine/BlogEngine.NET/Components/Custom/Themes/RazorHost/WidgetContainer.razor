@@ -1,0 +1,70 @@
+@namespace BlogEngine.NET.Components.Custom.Themes.RazorHost.WidgetContainer
+
+@using Microsoft.AspNetCore.Components
+@using Microsoft.Extensions.Logging
+@using System
+@using BlogEngine.Core
+@rendermode InteractiveServer
+
+@inject ILogger<WidgetContainer> Logger
+
+<div id="widget-container">
+    @if (!string.IsNullOrWhiteSpace(_beforeContainerBodyHtml))
+    {
+        @((MarkupString)_beforeContainerBodyHtml)
+    }
+    
+    @ChildContent
+    
+    @if (!string.IsNullOrWhiteSpace(_afterContainerBodyHtml))
+    {
+        @((MarkupString)_afterContainerBodyHtml)
+    }
+</div>
+
+@code {
+    [Parameter]
+    public RenderFragment ChildContent { get; set; }
+
+    private string _beforeContainerBodyHtml = string.Empty;
+    private string _afterContainerBodyHtml = string.Empty;
+    private bool _rendered;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        ParseAndInjectRazor();
+    }
+
+    public void RenderContainer()
+    {
+        ParseAndInjectRazor();
+    }
+    
+    private void ParseAndInjectRazor()
+    {
+        if (_rendered) { return; }
+        
+        try
+        {
+            string vPath = string.Format("~/Custom/Themes/{0}/WidgetContainer.cshtml", BlogSettings.Instance.Theme);
+            string parsedRazor = RazorHelpers.ParseRazor(vPath, this);  // 'this' is WidgetContainer.
+
+            if (!string.IsNullOrWhiteSpace(parsedRazor))
+            {
+                int placeHolderPos = parsedRazor.IndexOf(RazorHelpers.WIDGET_CONTAINER_BODY_MARKER, StringComparison.OrdinalIgnoreCase);
+                if (placeHolderPos != -1)
+                {
+                    _beforeContainerBodyHtml = parsedRazor.Substring(0, placeHolderPos);
+                    _afterContainerBodyHtml = parsedRazor.Substring(placeHolderPos + RazorHelpers.WIDGET_CONTAINER_BODY_MARKER.Length);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error parsing and injecting Razor content");
+        }
+        
+        _rendered = true;
+    }
+}

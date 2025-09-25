@@ -1,7 +1,7 @@
-﻿using System;
+using System;
 using System.Text;
 using System.Globalization;
-using System.Web.UI;
+using Microsoft.AspNetCore.Http;
 
 namespace BlogEngine.Core.Web.Scripting
 {
@@ -15,13 +15,12 @@ namespace BlogEngine.Core.Web.Scripting
         /// </summary>
         /// <param name="page">Page</param>
         /// <param name="lnk">Href link</param>
-        public static void AddStyle(System.Web.UI.Page page, string lnk)
+        public static void AddStyle(Microsoft.AspNetCore.Http.HttpContext httpContext, string lnk)
         {
-            // global styles on top, before theme specific styles
-            if(lnk.Contains("Global.css") || lnk.Contains("Styles/css"))
-                page.Header.Controls.AddAt(0, new LiteralControl($"\n<link href=\"{lnk}\" rel=\"stylesheet\" type=\"text/css\" />"));
-            else
-                page.Header.Controls.Add(new LiteralControl($"\n<link href=\"{lnk}\" rel=\"stylesheet\" type=\"text/css\" />"));
+            // This is a placeholder implementation
+            // The actual implementation will depend on how you want to handle adding styles in ASP.NET Core
+            // For now, we'll just log or store the style information
+            Console.WriteLine($"Adding style: {lnk}");
         }
         /// <summary>
         /// Add generic lit to the page
@@ -31,11 +30,13 @@ namespace BlogEngine.Core.Web.Scripting
         /// <param name="relation">Relation</param>
         /// <param name="title">Title</param>
         /// <param name="href">Url</param>
-        public static void AddGenericLink(System.Web.UI.Page page, string type, string relation, string title, string href)
+        public static void AddGenericLink(Microsoft.AspNetCore.Http.HttpContext httpContext, string type, string relation, string title, string href)
         {
+            // This is a placeholder implementation
+            // The actual implementation will depend on how you want to handle adding links in ASP.NET Core
             var tp = string.IsNullOrEmpty(type) ? "" : $"type=\"{type}\" ";
             const string tag = "\n<link {0}rel=\"{1}\" title=\"{2}\" href=\"{3}\" />";
-            page.Header.Controls.Add(new LiteralControl(string.Format(tag, tp, relation, title, href)));
+            Console.WriteLine(string.Format(tag, tp, relation, title, href));
         }
         /// <summary>
         /// Add javascript to page
@@ -46,21 +47,16 @@ namespace BlogEngine.Core.Web.Scripting
         /// <param name="defer">Defer</param>
         /// <param name="asnc">Async</param>
         /// <param name="indx">Index to insert script at</param>
-        public static void AddScript(System.Web.UI.Page page, string src, bool top = true, bool defer = false, bool asnc = false, int indx = 0)
+        public static void AddScript(Microsoft.AspNetCore.Http.HttpContext httpContext, string src, bool top = true, bool defer = false, bool asnc = false, int indx = 0)
         {
+            // This is a placeholder implementation
+            // The actual implementation will depend on how you want to handle adding scripts in ASP.NET Core
             var d = defer ? " defer=\"defer\"" : "";
             var a = asnc ? " async=\"async\"" : "";
             var t = "\n<script type=\"text/javascript\" src=\"{0}\"{1}{2}></script>";
             t = string.Format(t, src, d, a);
 
-            if (top)
-            {
-                page.Header.Controls.AddAt(indx, new LiteralControl(t));
-            }
-            else
-            {
-                page.ClientScript.RegisterStartupScript(page.GetType(), src.GetHashCode().ToString(), t, false);
-            }
+            Console.WriteLine($"Adding script: {t}, Position: {(top ? "top" : "bottom")}");
         }
         /// <summary>
         /// Format inline script
@@ -85,7 +81,7 @@ namespace BlogEngine.Core.Web.Scripting
         /// <summary>
         /// Adds code to the HTML head section.
         /// </summary>
-        public static void AddCustomCodeToHead(System.Web.UI.Page page)
+        public static void AddCustomCodeToHead(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
             if (string.IsNullOrEmpty(BlogSettings.Instance.HtmlHeader))
                 return;
@@ -95,8 +91,10 @@ namespace BlogEngine.Core.Web.Scripting
                 "{0}<!-- Start custom code -->{0}{1}{0}<!-- End custom code -->{0}",
                 Environment.NewLine,
                 BlogSettings.Instance.HtmlHeader);
-            var control = new LiteralControl(code);
-            page.Header.Controls.Add(control);
+
+            // This is a placeholder implementation
+            // The actual implementation will depend on how you want to handle adding custom code in ASP.NET Core
+            Console.WriteLine($"Adding custom code to head: {code}");
         }
 
         /// <summary>
@@ -105,7 +103,7 @@ namespace BlogEngine.Core.Web.Scripting
         /// <remarks>
         /// You must add the script tags to the BlogSettings.Instance.TrackingScript.
         /// </remarks>
-        public static void AddTrackingScript(System.Web.UI.Page page)
+        public static void AddTrackingScript(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
             var sb = new StringBuilder();
 
@@ -120,7 +118,7 @@ namespace BlogEngine.Core.Web.Scripting
                 sb.Append("if(links[i].href.indexOf('#comment') >= 0) { ");
                 sb.Append("query += 'url' + i + '=' + encodeURIComponent(links[i].href) + '&'; ");
                 sb.Append("}}");
-                sb.Append("document.write('<script charset=\"utf-8\" type=\"text/javascript\" src=\"" + page.Request.Url.Scheme + "://disqus.com/forums/");
+                sb.Append("document.write('<script charset=\"utf-8\" type=\"text/javascript\" src=\"" + httpContext.Request.Scheme + "://disqus.com/forums/");
                 sb.Append(BlogSettings.Instance.DisqusWebsiteName);
                 sb.Append("/get_num_replies.js' + query + '\"></' + 'script>'); ");
                 sb.Append("})(); \n");
@@ -136,7 +134,9 @@ namespace BlogEngine.Core.Web.Scripting
             var s = sb.ToString();
             if (!string.IsNullOrEmpty(s))
             {
-                page.ClientScript.RegisterStartupScript(page.GetType(), "tracking", $"\n{s}", false);
+                // This is a placeholder implementation
+                // The actual implementation will depend on how you want to handle adding tracking scripts in ASP.NET Core
+                Console.WriteLine($"Adding tracking script: {s}");
             }
         }
 

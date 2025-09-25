@@ -1,17 +1,23 @@
-﻿using App_Code;
+using App_Code;
 using System;
 using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Security.Principal;
 using System.Web;
-using System.Web.Hosting;
 using System.Web.Http;
 using System.Web.UI.HtmlControls;
+using Microsoft.AspNetCore.Hosting;
 
 public class ToolsController : ApiController
 {
     private static object _SyncRoot = new object();
+    private readonly IWebHostEnvironment _webHostEnvironment;
+
+    public ToolsController(IWebHostEnvironment webHostEnvironment)
+    {
+        _webHostEnvironment = webHostEnvironment;
+    }
 
     public HttpResponseMessage Get(string id)
     {
@@ -48,7 +54,7 @@ public class ToolsController : ApiController
             {
                 var data = new { success = false, msg = "Error creating file " + fileName };
                 return Request.CreateResponse(HttpStatusCode.OK, data);
-            }             
+            }
         }
     }
 
@@ -60,7 +66,7 @@ public class ToolsController : ApiController
 
         if (!string.IsNullOrEmpty(processed))
             return processed;
-        
+
         return DeleteFile(file);
     }
 
@@ -102,26 +108,26 @@ public class ToolsController : ApiController
         }
     }
 
-    private static string GetFileName(string dir)
+    private string GetFileName(string dir)
     {
         if(dir == "root")
-            return HostingEnvironment.MapPath("~/tmp.txt");
+            return Path.Combine(_webHostEnvironment.WebRootPath, "tmp.txt");
 
         if (dir == "data")
-            return HostingEnvironment.MapPath("~/App_Data/tmp.txt");
+            return Path.Combine(_webHostEnvironment.ContentRootPath, "App_Data", "tmp.txt");
 
-        return HostingEnvironment.MapPath($"~/{dir}/tmp.txt");
+        return Path.Combine(_webHostEnvironment.WebRootPath, dir, "tmp.txt");
     }
 
     AspNetHostingPermissionLevel GetCurrentTrustLevel()
     {
-        foreach (AspNetHostingPermissionLevel trustLevel in new AspNetHostingPermissionLevel[] 
+        foreach (AspNetHostingPermissionLevel trustLevel in new AspNetHostingPermissionLevel[]
         {
             AspNetHostingPermissionLevel.Unrestricted,
             AspNetHostingPermissionLevel.High,
             AspNetHostingPermissionLevel.Medium,
             AspNetHostingPermissionLevel.Low,
-            AspNetHostingPermissionLevel.Minimal 
+            AspNetHostingPermissionLevel.Minimal
         })
         {
             try

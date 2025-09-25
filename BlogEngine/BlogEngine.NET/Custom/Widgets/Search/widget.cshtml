@@ -1,7 +1,7 @@
 ﻿@using BlogEngine.Core
 @{
-    var text = Context.Request.QueryString["q"] != null
-        ? HttpUtility.HtmlEncode(Context.Request.QueryString["q"])
+    var text = Context.Request.Query["q"].ToString() != ""
+        ? HttpUtility.HtmlEncode(Context.Request.Query["q"].ToString())
         : BlogSettings.Instance.SearchDefaultText;
     var widgetId = Model.Id;
 }

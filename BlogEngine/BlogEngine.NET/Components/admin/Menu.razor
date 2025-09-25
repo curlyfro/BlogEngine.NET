@@ -1,0 +1,93 @@
+@namespace BlogEngine.NET.Components.admin.Menu
+
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using BlogEngine.Core
+@using Resources
+@using Microsoft.Extensions.Logging
+@using System.Collections.Generic
+@rendermode InteractiveServer
+@inject ILogger<Menu> Logger
+
+<ul id="ulMenu" class="toprounded">
+    @foreach (var item in MenuItems)
+    {
+        <li>
+            <a href="@item.Url">
+                <span>@item.Text</span>
+            </a>
+        </li>
+    }
+</ul>
+
+@code {
+    private List<MenuItem> MenuItems { get; set; } = new List<MenuItem>();
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        BindMenu();
+    }
+
+    /// <summary>
+    /// Adds the item.
+    /// </summary>
+    /// <param name="text">
+    /// The text string.
+    /// </param>
+    /// <param name="url">
+    /// The URL string.
+    /// </param>
+    public void AddItem(string text, string url)
+    {
+        System.Diagnostics.Debug.WriteLine("AddItem: " + url);
+        MenuItems.Add(new MenuItem { Text = text, Url = url });
+    }
+
+    /// <summary>
+    /// The bind menu.
+    /// </summary>
+    private void BindMenu()
+    {
+        MenuItems.Clear();
+
+        // TODO: Replace with proper SiteMap implementation in Blazor
+        // This is a temporary solution until the SiteMap functionality is implemented
+        if (Security.IsAuthenticated)
+        {
+            // Add default admin menu items
+            string adminRoot = Utils.RelativeWebRoot + "admin/";
+
+            if (Security.IsAdministrator)
+            {
+                MenuItems.Add(new MenuItem { Text = "Dashboard", Url = adminRoot + "#/" });
+                MenuItems.Add(new MenuItem { Text = "Content", Url = adminRoot + "#/content" });
+                MenuItems.Add(new MenuItem { Text = "Custom", Url = adminRoot + "#/custom" });
+
+                if (BlogEngine.Core.Blog.CurrentInstance.IsPrimary)
+                {
+                    MenuItems.Add(new MenuItem { Text = "Blogs", Url = adminRoot + "#/blogs" });
+                }
+
+                MenuItems.Add(new MenuItem { Text = "Settings", Url = adminRoot + "#/settings" });
+            }
+
+            if (Security.IsAuthorizedTo(Rights.CreateNewPosts))
+            {
+                MenuItems.Add(new MenuItem { Text = "Add Post", Url = adminRoot + "#/content/editor" });
+            }
+        }
+
+        if (Security.IsAuthenticated)
+        {
+            AddItem(labels.myProfile, string.Format("{0}admin/#/security/profile", Utils.RelativeWebRoot));
+            AddItem(labels.changePassword, string.Format("{0}Account/change-password.aspx", Utils.RelativeWebRoot));
+        }
+    }
+
+    private class MenuItem
+    {
+        public string Text { get; set; }
+        public string Url { get; set; }
+    }
+}

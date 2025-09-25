@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core;
+using BlogEngine.Core;
 using BlogEngine.Core.Data;
 using BlogEngine.Core.Data.Contracts;
 using System;
@@ -8,7 +8,7 @@ using System.Web;
 using System.Web.Http;
 using System.Web.Http.ExceptionHandling;
 using System.Web.Optimization;
-using System.Web.UI;
+// System.Web.UI is not available in .NET Core
 using BlogEngine.NET.AppCode.Api;
 using SimpleInjector;
 using SimpleInjector.Integration.WebApi;
@@ -36,14 +36,9 @@ namespace BlogEngine.NET.App_Start
 
                 RegisterDiContainer();
 
-                ScriptManager.ScriptResourceMapping.AddDefinition("jquery",
-                    new ScriptResourceDefinition
-                    {
-                        Path = "~/Scripts/jquery-2.1.4.min.js",
-                        DebugPath = "~/Scripts/jquery-2.1.4.js",
-                        CdnPath = "http://ajax.microsoft.com/ajax/jQuery/jquery-2.1.4.min.js",
-                        CdnDebugPath = "http://ajax.microsoft.com/ajax/jQuery/jquery-2.1.4.js"
-                    });
+                // Script mapping is handled differently in ASP.NET Core
+                // jQuery will be served from the wwwroot folder or via bundling
+                // The old ScriptManager.ScriptResourceMapping approach is not available in .NET Core
 
                 _initializedAlready = true;
             }
@@ -78,7 +73,7 @@ namespace BlogEngine.NET.App_Start
                 "~/Scripts/Auto/*.js")
             );
 
-            // syntax highlighter 
+            // syntax highlighter
             var shRoot = "~/scripts/syntaxhighlighter/";
             bundles.Add(new StyleBundle("~/Content/highlighter").Include(
                 shRoot + "styles/shCore.css",
@@ -115,8 +110,8 @@ namespace BlogEngine.NET.App_Start
                 .Include("~/Scripts/Q.js")
                 .Include("~/Scripts/angular.min.js")
                 .Include("~/Scripts/angular-route.min.js")
-                .Include("~/Scripts/angular-sanitize.min.js") 
-                            
+                .Include("~/Scripts/angular-sanitize.min.js")
+
                 .Include("~/admin/app/app.js")
                 .Include("~/admin/app/listpager.js")
                 .Include("~/admin/app/grid-helpers.js")
@@ -146,7 +141,7 @@ namespace BlogEngine.NET.App_Start
                 .Include("~/admin/app/settings/settingController.js")
                 .Include("~/admin/app/settings/tools/toolController.js")
                 .Include("~/admin/app/settings/controls/blogrollController.js")
-                .Include("~/admin/app/settings/controls/pingController.js")      
+                .Include("~/admin/app/settings/controls/pingController.js")
                 );
 
             bundles.Add(
@@ -155,10 +150,10 @@ namespace BlogEngine.NET.App_Start
                 .Include("~/scripts/jquery.form.js")
                 .Include("~/scripts/jquery.validate.js")
                 .Include("~/scripts/toastr.js")
-                .Include("~/scripts/Q.js")  
+                .Include("~/scripts/Q.js")
                 .Include("~/Scripts/angular.min.js")
                 .Include("~/Scripts/angular-route.min.js")
-                .Include("~/Scripts/angular-sanitize.min.js")                
+                .Include("~/Scripts/angular-sanitize.min.js")
                 .Include("~/scripts/bootstrap.js")
                 .Include("~/scripts/textext.js")
                 .Include("~/scripts/moment.js")

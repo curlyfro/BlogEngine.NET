@@ -1,11 +1,11 @@
-﻿using BlogEngine.Core;
+using BlogEngine.Core;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Mail;
 using System.Text;
-using System.Web.Hosting;
+using Microsoft.AspNetCore.Hosting;
 using System.Xml;
 
 namespace BlogEngine.NET.Custom.Widgets
@@ -13,8 +13,19 @@ namespace BlogEngine.NET.Custom.Widgets
     public class Newsletter
     {
         private static readonly object syncRoot = new object();
-        private static string filename = HostingEnvironment.MapPath(
-            Path.Combine(Blog.CurrentInstance.StorageLocation, "newsletter.xml"));
+        private static IWebHostEnvironment _environment;
+        private static string filename;
+
+        /// <summary>
+        /// Initialize the hosting environment
+        /// </summary>
+        /// <param name="environment">Web Host Environment</param>
+        public static void Initialize(IWebHostEnvironment environment)
+        {
+            _environment = environment;
+            filename = Path.Combine(_environment.ContentRootPath,
+                Blog.CurrentInstance.StorageLocation, "newsletter.xml");
+        }
 
         /// <summary>
         /// Add subscriber emal
@@ -104,6 +115,15 @@ namespace BlogEngine.NET.Custom.Widgets
             {
                 lock (syncRoot)
                 {
+                    if (filename == null)
+                    {
+                        if (_environment == null)
+                            throw new InvalidOperationException("IWebHostEnvironment has not been initialized. Call Initialize method first.");
+
+                        filename = Path.Combine(_environment.ContentRootPath,
+                            Blog.CurrentInstance.StorageLocation, "newsletter.xml");
+                    }
+
                     if (File.Exists(filename))
                     {
                         doc.Load(filename);
@@ -139,8 +159,13 @@ namespace BlogEngine.NET.Custom.Widgets
             var body = new StringBuilder();
             var urlbase = Path.Combine(
                 Path.Combine(Utils.AbsoluteWebRoot.AbsoluteUri, "themes"), BlogSettings.Instance.Theme);
-            var filePath = $"~/Custom/Themes/{BlogSettings.Instance.Theme}/newsletter.html";
-            filePath = HostingEnvironment.MapPath(filePath);
+
+            if (_environment == null)
+                throw new InvalidOperationException("IWebHostEnvironment has not been initialized. Call Initialize method first.");
+
+            var filePath = Path.Combine(_environment.ContentRootPath, "Custom", "Themes",
+                BlogSettings.Instance.Theme, "newsletter.html");
+
             if (File.Exists(filePath))
             {
                 body.Append(File.ReadAllText(filePath));
@@ -149,7 +174,7 @@ namespace BlogEngine.NET.Custom.Widgets
             {
                 // if custom theme doesn't have email template
                 // use email template from standard theme
-                filePath = HostingEnvironment.MapPath("~/Custom/Themes/Standard/newsletter.html");
+                filePath = Path.Combine(_environment.ContentRootPath, "Custom", "Themes", "Standard", "newsletter.html");
                 if (File.Exists(filePath))
                 {
                     body.Append(File.ReadAllText(filePath));

@@ -1,10 +1,12 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Core.Data.Services;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Linq.Dynamic;
-using System.Web.Hosting;
+using System.Linq.Dynamic.Core;
+using System.Net;
+using Microsoft.AspNetCore.Hosting;
+
 
 namespace BlogEngine.Core.Data.ViewModels
 {
@@ -13,15 +15,18 @@ namespace BlogEngine.Core.Data.ViewModels
     /// </summary>
     public class DashboardVM
     {
+        private readonly IWebHostEnvironment _webHostEnvironment;
+
         /// <summary>
         /// Dashboard vm
         /// </summary>
-        public DashboardVM()
+        public DashboardVM(IWebHostEnvironment webHostEnvironment = null)
         {
             _posts = new List<PostItem>();
             _pages = new List<PageItem>();
             _comments = new List<Comment>();
             _trash = new List<TrashItem>();
+            _webHostEnvironment = webHostEnvironment;
 
             LoadProperties();
         }
@@ -153,7 +158,7 @@ namespace BlogEngine.Core.Data.ViewModels
                     _trash.Add(new TrashItem
                         {
                             Id = p.Id,
-                            Title = System.Web.HttpContext.Current.Server.HtmlEncode(p.Title),
+                            Title = WebUtility.HtmlEncode(p.Title),
                             RelativeUrl = p.RelativeLink,
                             ObjectType = "Post",
                             DateCreated = p.DateCreated.ToString("MM/dd/yyyy HH:mm")
@@ -169,7 +174,7 @@ namespace BlogEngine.Core.Data.ViewModels
                     _trash.Add(new TrashItem
                         {
                             Id = page.Id,
-                            Title = System.Web.HttpContext.Current.Server.HtmlEncode(page.Title),
+                            Title = WebUtility.HtmlEncode(page.Title),
                             RelativeUrl = page.RelativeLink,
                             ObjectType = "Page",
                             DateCreated = page.DateCreated.ToString("MM/dd/yyyy HH:mm")
@@ -207,7 +212,9 @@ namespace BlogEngine.Core.Data.ViewModels
 
         IEnumerable<SelectOption> GetLogs()
         {
-            string fileLocation = HostingEnvironment.MapPath(Path.Combine(BlogConfig.StorageLocation, "logger.txt"));
+            string fileLocation = _webHostEnvironment != null
+                ? Path.Combine(_webHostEnvironment.ContentRootPath, BlogConfig.StorageLocation, "logger.txt")
+                : Path.Combine(BlogConfig.StorageLocation, "logger.txt");
             var items = new List<SelectOption>();
 
             if (File.Exists(fileLocation))
@@ -250,7 +257,9 @@ namespace BlogEngine.Core.Data.ViewModels
 
         string GetLogFile()
         {
-            string fileLocation = HostingEnvironment.MapPath(Path.Combine(BlogConfig.StorageLocation, "logger.txt"));
+            string fileLocation = _webHostEnvironment != null
+                ? Path.Combine(_webHostEnvironment.ContentRootPath, BlogConfig.StorageLocation, "logger.txt")
+                : Path.Combine(BlogConfig.StorageLocation, "logger.txt");
             var items = new List<SelectOption>();
 
             if (File.Exists(fileLocation))

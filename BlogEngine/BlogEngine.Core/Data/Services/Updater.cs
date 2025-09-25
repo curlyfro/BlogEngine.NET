@@ -1,7 +1,8 @@
-﻿using ICSharpCode.SharpZipLib.Zip;
+using ICSharpCode.SharpZipLib.Zip;
 using System;
 using System.IO;
 using System.Net;
+using System.Reflection;
 
 namespace BlogEngine.Core.Data.Services
 {
@@ -14,7 +15,7 @@ namespace BlogEngine.Core.Data.Services
         private string _versionsTxt = _upgradeReleases + "versions.txt";
         private string _setupTxt = _upgradeReleases + "setup.txt";
         private string _latestSetup = _upgradeReleases + "setup.zip";
-        private string _root = System.Web.Hosting.HostingEnvironment.MapPath("~/");
+        private string _root = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 
         /// <summary>
         /// Check if newer version exists
@@ -25,7 +26,7 @@ namespace BlogEngine.Core.Data.Services
         {
             try
             {
-                if (_root.EndsWith("\\")) 
+                if (_root.EndsWith("\\"))
                     _root = _root.Substring(0, _root.Length - 1);
 
                 WebClient client = new WebClient();

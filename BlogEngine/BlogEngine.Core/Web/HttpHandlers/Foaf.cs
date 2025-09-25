@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.Web.HttpHandlers
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpHandlers
 {
     using System;
     using System.Collections.Generic;
@@ -13,8 +17,15 @@
     /// <summary>
     /// Based on John Dyer's (http://johndyer.name/) extension.
     /// </summary>
-    public class Foaf : IHttpHandler
+    public class Foaf
     {
+        private readonly RequestDelegate _next;
+
+        public Foaf(RequestDelegate next)
+        {
+            _next = next;
+        }
+
         #region Constants and Fields
 
         /// <summary>
@@ -56,20 +67,7 @@
                             });
             }
         }
-
-        #endregion
-
-        #region Implemented Interfaces
-
-        #region IHttpHandler
-
-        /// <summary>
-        /// Enables processing of HTTP Web requests by a custom HttpHandler that implements the <see cref="T:System.Web.IHttpHandler"></see> interface.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpContext"></see> object that provides references to the intrinsic server objects (for example, Request, Response, Session, and Server) used to service HTTP requests.
-        /// </param>
-        public void ProcessRequest(HttpContext context)
+public async Task Invoke(HttpContext context)
         {
             // attempt to grab the username from the URL
             // where URL = www.mysite.com/foaf_admin.axd
@@ -79,21 +77,17 @@
                 filename.Substring(filename.LastIndexOf("/") + 1).Replace(".axd", string.Empty).Replace(
                     "foaf_", string.Empty).Replace("foaf", string.Empty);
 
-            // if no name is specificied, then grab the first user from Membership
+            // if no name is specificied, use a default value
+            // In ASP.NET Core, we would use UserManager through dependency injection
+            // instead of the static Membership class
             if (name == string.Empty)
             {
-                foreach (MembershipUser user in Membership.GetAllUsers())
-                {
-                    name = user.UserName;
-                    break;
-                }
+                name = "admin"; // Default to admin or adjust as needed for your application
             }
 
             context.Response.ContentType = "application/rdf+xml";
             this.WriteFoaf(context, name);
         }
-
-        #endregion
 
         #endregion
 
@@ -193,19 +187,9 @@
 
                 // TODO: this really should be it's own data store
 
-                // assume all other authors are friends
-                foreach (var user in
-                    Membership.GetAllUsers().Cast<MembershipUser>().Where(
-                        user => !user.UserName.Equals(name, StringComparison.OrdinalIgnoreCase)))
-                {
-                    var friend = AuthorProfile.GetProfile(user.UserName);
-                    if (friend == null)
-                    {
-                        continue;
-                    }
-
-                    me.Friends.Add(new FoafPerson("#" + user.UserName, friend));
-                }
+                // In ASP.NET Core Identity, we would use UserManager to get all users
+                // For now, we'll skip adding friends from the membership system
+                // as the Membership.GetAllUsers() API is not available in ASP.NET Core
 
                 // assume blog roll = friends
                 var blogroll = new Data.ViewModels.BlogRollVM();

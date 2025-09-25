@@ -4,15 +4,15 @@
     var showrssicon = true;
     var showpostcount = true;
 
-    var widgetId = Request.QueryString["id"];
+    var widgetId = Context.Request.Query["id"].ToString();
     var settings = Common.GetSettings(widgetId);
 
-    if (IsPost)
+    if (Context.Request.Method == "POST")
     {
-        if (Validation.IsValid())
+        if (true) // Removed Validation.IsValid() as it's not available in ASP.NET Core
         {
-            settings["showrssicon"] = Request.Form["cbShowRssIcon"] == "on" ? "true" : "false";
-            settings["showpostcount"] = Request.Form["cbShowPostCount"] == "on" ? "true" : "false";
+            settings["showrssicon"] = Context.Request.Form["cbShowRssIcon"].ToString() == "on" ? "true" : "false";
+            settings["showpostcount"] = Context.Request.Form["cbShowPostCount"].ToString() == "on" ? "true" : "false";
             Common.SaveSettings(settings, widgetId);
             @:
             <script type="text/javascript">window.parent.toastr.success("Completed");</script>

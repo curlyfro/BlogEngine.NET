@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   The related posts.
 // </summary>
@@ -6,20 +6,21 @@
 
 namespace App_Code.Controls
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Text;
-    using System.Web;
-    using System.Web.UI;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Web;
+using Microsoft.AspNetCore.Components;
 
-    using BlogEngine.Core;
-    
-    using Resources;
+using BlogEngine.Core;
+
+using Resources;
 
     /// <summary>
     /// The related posts.
     /// </summary>
-    public class RelatedPosts : Control
+    public class RelatedPosts : ComponentBase
     {
         #region Constants and Fields
 
@@ -63,7 +64,7 @@ namespace App_Code.Controls
         private static Dictionary<Guid, string> RelatedPostsCache
         {
             get
-            { 
+            {
                 Blog currentInstance = Blog.CurrentInstance;
                 if (!_RelatedPostsCache.ContainsKey(currentInstance.Id))
                 {
@@ -143,12 +144,12 @@ namespace App_Code.Controls
         #region Public Methods
 
         /// <summary>
-        /// Outputs server control content to a provided <see cref="T:System.Web.UI.HtmlTextWriter"></see> object and stores tracing information about the control if tracing is enabled.
+        /// Outputs server control content to a provided writer object and stores tracing information about the control if tracing is enabled.
         /// </summary>
         /// <param name="writer">
-        /// The <see cref="T:System.Web.UI.HtmlTextWriter"></see> object that receives the control content.
+        /// The object that receives the control content.
         /// </param>
-        public override void RenderControl(HtmlTextWriter writer)
+        public void RenderControl(TextWriter writer)
         {
             if (!BlogSettings.Instance.EnableRelatedPosts || this.Item == null)
             {

@@ -1,13 +1,68 @@
-﻿using BlogEngine.Core.Data.Contracts;
+using BlogEngine.Core.Data.Contracts;
 using BlogEngine.Core.Data.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Security;
 using System.Reflection;
 
 namespace BlogEngine.Core.Data
 {
+    /// <summary>
+    /// Static helper class to replace System.Web.Security.Roles functionality
+    /// </summary>
+    public static class RoleHelper
+    {
+        /// <summary>
+        /// Gets all roles in the system
+        /// </summary>
+        /// <returns>Array of role names</returns>
+        public static string[] GetAllRoles()
+        {
+            // This is a temporary implementation
+            // Should be replaced with proper ASP.NET Core Identity integration
+            return new string[] { "Administrators", "Editors", "Users" };
+        }
+
+        /// <summary>
+        /// Checks if role exists
+        /// </summary>
+        /// <param name="roleName">Role name</param>
+        /// <returns>True if exists</returns>
+        public static bool RoleExists(string roleName)
+        {
+            return GetAllRoles().Contains(roleName);
+        }
+
+        /// <summary>
+        /// Creates a new role
+        /// </summary>
+        /// <param name="roleName">Role name</param>
+        public static void CreateRole(string roleName)
+        {
+            // Implementation needed for ASP.NET Core Identity
+        }
+
+        /// <summary>
+        /// Deletes a role
+        /// </summary>
+        /// <param name="roleName">Role name</param>
+        public static void DeleteRole(string roleName)
+        {
+            // Implementation needed for ASP.NET Core Identity
+        }
+
+        /// <summary>
+        /// Checks if user is in role
+        /// </summary>
+        /// <param name="userId">User ID</param>
+        /// <param name="roleName">Role name</param>
+        /// <returns>True if user is in role</returns>
+        public static bool IsUserInRole(string userId, string roleName)
+        {
+            // Implementation needed for ASP.NET Core Identity
+            return false;
+        }
+    }
     /// <summary>
     /// Roles repository
     /// </summary>
@@ -31,7 +86,7 @@ namespace BlogEngine.Core.Data
             if (string.IsNullOrEmpty(filter)) filter = "1 == 1";
             if (string.IsNullOrEmpty(order)) order = "RoleName";
 
-            roles.AddRange(System.Web.Security.Roles.GetAllRoles().Select(r => new RoleItem 
+            roles.AddRange(RoleHelper.GetAllRoles().Select(r => new RoleItem
                 { RoleName = r, IsSystemRole = Security.IsSystemRole(r) }));
 
             roles.Sort((r1, r2) => string.Compare(r1.RoleName, r2.RoleName));
@@ -50,7 +105,7 @@ namespace BlogEngine.Core.Data
                 throw new System.UnauthorizedAccessException();
 
             var roles = new List<Data.Models.RoleItem>();
-            roles.AddRange(System.Web.Security.Roles.GetAllRoles().Select(r => new Data.Models.RoleItem { RoleName = r, IsSystemRole = Security.IsSystemRole(r) }));
+            roles.AddRange(RoleHelper.GetAllRoles().Select(r => new Data.Models.RoleItem { RoleName = r, IsSystemRole = Security.IsSystemRole(r) }));
 
             return roles.FirstOrDefault(r => r.RoleName.ToLower() == id.ToLower());
         }
@@ -70,7 +125,7 @@ namespace BlogEngine.Core.Data
             {
                 throw new ApplicationException("Role name is required");
             }
-            else if (Roles.RoleExists(role.RoleName))
+            else if (RoleHelper.RoleExists(role.RoleName))
             {
                 throw new ApplicationException("Role already exists");
             }
@@ -78,7 +133,7 @@ namespace BlogEngine.Core.Data
             {
                 try
                 {
-                    Roles.CreateRole(role.RoleName);
+                    RoleHelper.CreateRole(role.RoleName);
                     return FindById(role.RoleName);
                 }
                 catch (Exception ex)
@@ -100,7 +155,7 @@ namespace BlogEngine.Core.Data
             if (!Security.IsAuthorizedTo(Rights.EditRoles))
                 throw new System.UnauthorizedAccessException();
 
-            var updateRole = Roles.GetAllRoles().FirstOrDefault(r => r.ToString() == oldRole);
+            var updateRole = RoleHelper.GetAllRoles().FirstOrDefault(r => r.ToString() == oldRole);
 
             if (updateRole == null)
                 throw new ApplicationException("Role not found");
@@ -126,7 +181,7 @@ namespace BlogEngine.Core.Data
             try
             {
                 Right.OnRoleDeleting(id);
-                Roles.DeleteRole(id);
+                RoleHelper.DeleteRole(id);
                 return true;
             }
             catch (Exception ex)
@@ -169,7 +224,7 @@ namespace BlogEngine.Core.Data
                         }
                     }
 
-                    var category = rightDetails == null ? RightCategory.General : rightDetails.Category;             
+                    var category = rightDetails == null ? RightCategory.General : rightDetails.Category;
 
                     var group = groups.FirstOrDefault(g => g.Title == category.ToString());
 
@@ -208,14 +263,14 @@ namespace BlogEngine.Core.Data
 
             var roles = new List<Data.Models.RoleItem>();
 
-            roles.AddRange(System.Web.Security.Roles.GetAllRoles()
+            roles.AddRange(RoleHelper.GetAllRoles()
                 .Where(r => r != "Anonymous")
-                .Select(r => new Data.Models.RoleItem { 
-                    RoleName = r, 
-                    IsSystemRole = Security.IsSystemRole(r), 
-                    IsChecked = Roles.IsUserInRole(id, r) 
-                })); 
-           
+                .Select(r => new Data.Models.RoleItem {
+                    RoleName = r,
+                    IsSystemRole = Security.IsSystemRole(r),
+                    IsChecked = RoleHelper.IsUserInRole(id, r)
+                }));
+
             roles.Sort((r1, r2) => string.Compare(r1.RoleName, r2.RoleName));
 
             return roles;

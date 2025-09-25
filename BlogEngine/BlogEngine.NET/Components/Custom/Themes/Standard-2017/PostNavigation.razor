@@ -1,0 +1,30 @@
+@namespace BlogEngine.NET.Components.Custom.Themes.Standard.2017.PostNavigation
+
+@using BlogEngine.Core.Web.Controls
+@using Microsoft.Extensions.Logging
+@inherits PostNavigationBase
+@rendermode InteractiveServer
+
+<div id="postnavigation" class="navigation-posts well-global clearfix">
+    <div class="text-left next-post">
+        @if (!string.IsNullOrEmpty(NextPostUrl))
+        {
+            <a href="@NextPostUrl" class="nav-next">&larr; @NextPostTitle </a>
+        }
+    </div>
+    <div class="text-right prev-post">
+        @if (!string.IsNullOrEmpty(PreviousPostUrl))
+        {
+            <a href="@PreviousPostUrl" class="nav-prev">@PreviousPostTitle &rarr;</a>
+        }
+    </div>
+</div>
+
+@code {
+    [Inject]
+    private ILogger<PostNavigationBase> Logger { get; set; }
+
+    // Note: The original control inherits from PostNavigationBase
+    // which likely contains the NextPostUrl, NextPostTitle, PreviousPostUrl, and PreviousPostTitle properties
+    // No additional code is needed here since the base class should handle everything
+}

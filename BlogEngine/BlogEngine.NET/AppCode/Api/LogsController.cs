@@ -1,15 +1,21 @@
-﻿using BlogEngine.Core;
+using BlogEngine.Core;
 using BlogEngine.Core.Data.Models;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Http;
-using System.Web.Hosting;
+using Microsoft.AspNetCore.Hosting;
 using System.Web.Http;
 
 public class LogsController : ApiController
 {
+    private readonly IWebHostEnvironment _hostingEnvironment;
+
+    public LogsController(IWebHostEnvironment hostingEnvironment)
+    {
+        _hostingEnvironment = hostingEnvironment;
+    }
     [HttpGet]
     public IEnumerable<SelectOption> GetLog()
     {
@@ -34,7 +40,7 @@ public class LogsController : ApiController
         if (!Security.IsAuthorizedTo(BlogEngine.Core.Rights.AccessAdminPages))
             throw new System.UnauthorizedAccessException();
 
-        string fileLocation = HostingEnvironment.MapPath(Path.Combine(BlogConfig.StorageLocation, "logger.txt"));
+        string fileLocation = Path.Combine(_hostingEnvironment.ContentRootPath, BlogConfig.StorageLocation, "logger.txt");
         try
         {
             File.Delete(fileLocation);
@@ -53,9 +59,9 @@ public class LogsController : ApiController
 
     IEnumerable<SelectOption> GetLogFile()
     {
-        string fileLocation = HostingEnvironment.MapPath(Path.Combine(BlogConfig.StorageLocation, "logger.txt"));
+        string fileLocation = Path.Combine(_hostingEnvironment.ContentRootPath, BlogConfig.StorageLocation, "logger.txt");
         var items = new List<SelectOption>();
-    
+
         if (File.Exists(fileLocation))
         {
             using (var sw = new StreamReader(fileLocation))
@@ -83,7 +89,7 @@ public class LogsController : ApiController
                         // append line to log item
                         logItem = logItem + line + "<br/>";
                     }
-                    
+
                 }
                 sw.Close();
                 return items;

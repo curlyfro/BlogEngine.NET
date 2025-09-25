@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Widget Base
 // </summary>
@@ -8,16 +8,16 @@ using BlogEngine.Core;
 
 namespace App_Code.Controls
 {
-    using System;
-    using System.Collections.Specialized;
-    using System.Web.UI;
+using System;
+using System.Collections.Specialized;
+using System.IO;
 
-    using BlogEngine.Core.DataStore;
+using BlogEngine.Core.DataStore;
 
     /// <summary>
     /// Widget Base
     /// </summary>
-    public abstract class WidgetBase : UserControl
+public abstract class WidgetBase
     {
         #region Properties
 
@@ -102,20 +102,15 @@ namespace App_Code.Controls
         #region Methods
 
         /// <summary>
-        /// Sends server control content to a provided <see cref="T:System.Web.UI.HtmlTextWriter"></see> 
-        ///     object, which writes the content to be rendered on the client.
+        /// Renders the widget content
         /// </summary>
-        /// <param name="writer">
-        /// The <see cref="T:System.Web.UI.HtmlTextWriter"></see> object that receives the server control content.
-        /// </param>
-        protected override void Render(HtmlTextWriter writer)
+        /// <param name="writer">The writer object</param>
+        protected virtual void Render(TextWriter writer)
         {
             if (string.IsNullOrEmpty(this.Name))
             {
                 throw new NullReferenceException("Name must be set on a widget");
             }
-
-            base.Render(writer);
         }
 
         #endregion

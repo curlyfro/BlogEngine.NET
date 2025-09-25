@@ -1,4 +1,8 @@
-﻿namespace BlogEngine.Core.Web.HttpModules
+using Microsoft.AspNetCore.Http;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpModules
 {
     using System;
     using System.Text.RegularExpressions;
@@ -8,8 +12,10 @@
     /// Removes or adds the www subdomain from all requests
     ///     and makes a permanent redirection to the new location.
     /// </summary>
-    public class WwwSubDomainModule : IHttpModule
+    public class WwwSubDomainModule
     {
+        private readonly RequestDelegate _next;
+
         #region Constants and Fields
 
         /// <summary>
@@ -32,15 +38,12 @@
             // Nothing to dispose
         }
 
-        /// <summary>
-        /// Initializes a module and prepares it to handle requests.
-        /// </summary>
-        /// <param name="context">An <see cref="T:System.Web.HttpApplication"/> that provides access to the methods, properties, and events common to all application objects within an ASP.NET application</param>
+        /* This method is used to register events.
         public void Init(HttpApplication context)
         {
             context.BeginRequest += ContextBeginRequest;
         }
-
+        */
         #endregion
 
         #endregion
@@ -77,7 +80,8 @@
 
             context.Response.Clear();
             context.Response.StatusCode = 301;
-            context.Response.AppendHeader("location", url);
+            /* Updated for ASP.NET Core */
+            context.Response.Headers.Add("Location", url);
             context.Response.End();
         }
 
@@ -131,7 +135,7 @@
             }
 
             if (context.Request.PhysicalPath.EndsWith(".aspx", StringComparison.OrdinalIgnoreCase) ||
-                context.Request.CurrentExecutionFilePathExtension.Trim().ToLower() == BlogConfig.FileExtension.Trim().ToLower())
+                System.IO.Path.GetExtension(context.Request.Path).Trim().ToLower() == BlogConfig.FileExtension.Trim().ToLower())
             {
                 var url = context.Request.Url.ToString();
 
@@ -146,7 +150,10 @@
                 }
             }
         }
-
+public WwwSubDomainModule(RequestDelegate next)
+{
+    _next = next;
+}
         #endregion
     }
 }

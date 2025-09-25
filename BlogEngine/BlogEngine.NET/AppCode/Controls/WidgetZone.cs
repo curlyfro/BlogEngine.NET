@@ -1,16 +1,16 @@
-﻿using BlogEngine.Core;
+using BlogEngine.Core;
 using BlogEngine.Core.DataStore;
 using System;
-using System.Web.UI;
-using System.Web.UI.WebControls;
 using System.Xml;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
 
 namespace App_Code.Controls
 {
     /// <summary>
     /// The widget zone.
     /// </summary>
-    public class WidgetZone : PlaceHolder
+    public class WidgetZone : ComponentBase
     {
         #region Constants and Fields
 
@@ -50,7 +50,7 @@ namespace App_Code.Controls
 
         #region Methods
 
-        protected override void OnInit(EventArgs e)
+        protected override void OnInitialized()
         {
             if (XmlDocument == null)
             {
@@ -60,12 +60,12 @@ namespace App_Code.Controls
                     Blog.CurrentInstance.Cache[ZoneName] = doc;
                 }
             }
-            base.OnInit(e);
+            // No base call needed
         }
 
-        protected override void OnLoad(EventArgs e)
+        protected override void OnAfterRender(bool firstRender)
         {
-            base.OnLoad(e);
+            base.OnAfterRender(firstRender);
 
             XmlNodeList zone = null;
             if (XmlDocument != null)
@@ -78,32 +78,36 @@ namespace App_Code.Controls
             }
             foreach (XmlNode widget in zone)
             {
-                var fileName = string.Format("{0}Custom/Widgets/{1}/widget.cshtml", 
-                    Utils.ApplicationRelativeWebRoot, 
+                var fileName = string.Format("{0}Custom/Widgets/{1}/widget.cshtml",
+                    Utils.ApplicationRelativeWebRoot,
                     widget.InnerText);
                 try
                 {
                     var model = new { Id = widget.Attributes["id"].Value, Name = widget.InnerText, Title = widget.Attributes["title"].Value };
-                    var lit = new Literal { Text = RazorHelpers.ParseRazor(fileName, model) };
-                    Controls.Add(lit);
+                    var renderedContent = RazorHelpers.ParseRazor(fileName, model);
+                    // In Blazor, we'll handle this content differently in BuildRenderTree
+                    // Controls.Add(lit); - Component model is different in Blazor
                 }
                 catch (Exception ex)
                 {
-                    var lit = new Literal
-                    {
-                        Text = string.Format("<p style=\"color:red\">Widget {0} not found, check log for details.<p>", widget.InnerText)
-                    };
-                    Controls.Add(lit);
+                    var errorMessage = string.Format("<p style=\"color:red\">Widget {0} not found, check log for details.<p>", widget.InnerText);
+                    // In Blazor, we'll handle this error content differently in BuildRenderTree
+                    // Controls.Add(lit); - Component model is different in Blazor
                     Utils.Log("WidgetZone.OnLoad", ex);
                 }
             }
         }
 
-        protected override void Render(HtmlTextWriter writer)
+        // ASP.NET Core uses a different rendering model
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)
         {
-            writer.Write("<div id=\"widgetzone_{0}\" class=\"widgetzone\">", zoneName);
-            base.Render(writer);
-            writer.Write("</div>");
+            builder.OpenElement(0, "div");
+            builder.AddAttribute(1, "id", $"widgetzone_{zoneName}");
+            builder.AddAttribute(2, "class", "widgetzone");
+
+            // Content would be added here
+
+            builder.CloseElement();
         }
 
         private static XmlDocument RetrieveXml(string zoneName)

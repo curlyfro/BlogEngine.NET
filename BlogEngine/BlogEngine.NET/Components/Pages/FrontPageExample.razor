@@ -1,0 +1,33 @@
+@namespace BlogEngine.NET.Components.Pages.FrontPageExample
+
+@page "/"
+@rendermode InteractiveServer
+@using BlogEngine.Core.Web.Controls
+@using Microsoft.AspNetCore.Http
+@using Microsoft.Extensions.Logging
+@using System.Threading.Tasks
+
+<div class="page-global">
+    <h1>Custom front page</h1>
+    <p>
+        This is a custom front page. You can replace content of this page with your own and it will be displayed as front page for your blog.
+    </p>
+    <p>For this to work, page has to be in the blog root and named "FrontPage.razor"</p>
+</div>
+
+@code {
+    private readonly ILogger<FrontPageExample> _logger;
+    private RequestDelegate _next = null;
+
+    public FrontPageExample(RequestDelegate next, ILogger<FrontPageExample> logger)
+    {
+        _next = next;
+        _logger = logger;
+    }
+
+    protected override void OnInitialized()
+    {
+        // This replaces the Page_Load event in WebForms
+        base.OnInitialized();
+    }
+}

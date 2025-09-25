@@ -109,7 +109,7 @@
                 <div class="newpost-wrapper">
                     <div class="newpost-content">
                         <div class="newpost-title"><input type="text" id="txtTitle" name="txtTitle" autocomplete="off" placeholder="{{lbl.titleOfPost}}..." class="form-control" data-ng-model="post.Title" /></div>
-                        <div class="editor-wrapper">@RenderPage(BlogConfig.DefaultEditor)</div>
+                        <div class="editor-wrapper">@await Html.PartialAsync(BlogConfig.DefaultEditor)</div>
                         <div class="newpost-widget" data-ng-show="lookups.PostOptions.ShowSlug">
                             <label class="newpost-widget-title">{{lbl.slug}}</label>
                             <input type="text" class="form-control form-control-sm" id="txtSlug" data-ng-model="post.Slug" />

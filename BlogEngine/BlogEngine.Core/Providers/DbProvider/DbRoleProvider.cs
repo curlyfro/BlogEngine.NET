@@ -1,17 +1,17 @@
-﻿namespace BlogEngine.Core.Providers
+namespace BlogEngine.Core.Providers
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Collections.Specialized;
-    using System.Configuration;
-    using System.Configuration.Provider;
-    using System.Data;
-    using System.Web.Security;
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Configuration;
+using System.Configuration.Provider;
+using System.Data;
+using Microsoft.AspNetCore.Identity;
 
     /// <summary>
     /// Generic Db Role Provider
     /// </summary>
-    public class DbRoleProvider : RoleProvider
+    public class DbRoleProvider
     {
         #region Constants and Fields
 
@@ -43,7 +43,7 @@
         ///     Gets or sets the application name as set in the web.config
         ///     otherwise returns BlogEngine.  Set will throw an error.
         /// </summary>
-        public override string ApplicationName
+        public string ApplicationName
         {
             get
             {
@@ -65,7 +65,7 @@
         /// </summary>
         /// <param name="usernames">A string array of user names to be added to the specified roles.</param>
         /// <param name="roleNames">A string array of the role names to add the specified user names to.</param>
-        public override void AddUsersToRoles(string[] usernames, string[] roleNames)
+        public void AddUsersToRoles(string[] usernames, string[] roleNames)
         {
             using (var conn = this.CreateConnection())
             {
@@ -122,7 +122,7 @@
         /// Adds a new role to the database
         /// </summary>
         /// <param name="roleName">The name of the role to create.</param>
-        public override void CreateRole(string roleName)
+        public void CreateRole(string roleName)
         {
             using (var conn = this.CreateConnection())
             {
@@ -149,7 +149,7 @@
         /// <param name="roleName">The name of the role to delete.</param>
         /// <param name="throwOnPopulatedRole">If true, throw an exception if <paramref name="roleName"/> has one or more members and do not delete <paramref name="roleName"/>.</param>
         /// <returns>The delete role.</returns>
-        public override bool DeleteRole(string roleName, bool throwOnPopulatedRole)
+        public bool DeleteRole(string roleName, bool throwOnPopulatedRole)
         {
             var success = false;
 
@@ -184,7 +184,7 @@
         /// <returns>
         /// A string array containing the names of all the users where the user name matches <paramref name="usernameToMatch"/> and the user is a member of the specified role.
         /// </returns>
-        public override string[] FindUsersInRole(string roleName, string usernameToMatch)
+        public string[] FindUsersInRole(string roleName, string usernameToMatch)
         {
             var users = new List<string>();
 
@@ -229,7 +229,7 @@
         /// <returns>
         /// A string array containing the names of all the roles stored in the data source for the configured applicationName.
         /// </returns>
-        public override string[] GetAllRoles()
+        public string[] GetAllRoles()
         {
             var roles = new List<string>();
 
@@ -265,7 +265,7 @@
         /// <returns>
         /// A string array containing the names of all the roles that the specified user is in for the configured applicationName.
         /// </returns>
-        public override string[] GetRolesForUser(string username)
+        public string[] GetRolesForUser(string username)
         {
             var roles = new List<string>();
 
@@ -308,7 +308,7 @@
         /// <returns>
         /// A string array containing the names of all the users who are members of the specified role for the configured applicationName.
         /// </returns>
-        public override string[] GetUsersInRole(string roleName)
+        public string[] GetUsersInRole(string roleName)
         {
             var users = new List<string>();
 
@@ -353,7 +353,7 @@
         /// <param name="config">
         /// Configuration settings
         /// </param>
-        public override void Initialize(string name, NameValueCollection config)
+        public void Initialize(string name, NameValueCollection config)
         {
             if (config == null)
             {
@@ -371,7 +371,7 @@
                 config.Add("description", "Generic Database Membership Provider");
             }
 
-            base.Initialize(name, config);
+            // base.Initialize(name, config); - removed as we no longer inherit from RoleProvider
 
             if (config["connectionStringName"] == null)
             {
@@ -426,7 +426,7 @@
         /// <param name="username">The user name to search for.</param>
         /// <param name="roleName">The role to search in.</param>
         /// <returns>The is user in role.</returns>
-        public override bool IsUserInRole(string username, string roleName)
+        public bool IsUserInRole(string username, string roleName)
         {
             var roleFound = false;
 
@@ -447,7 +447,7 @@
                         cmd.Parameters.Add(conn.CreateParameter(FormatParamName("blogid"), Blog.CurrentInstance.Id.ToString()));
                         parms.Add(conn.CreateParameter(FormatParamName("name"), username));
                         parms.Add(conn.CreateParameter(FormatParamName("role"), roleName));
-                        
+
                         using (var rdr = cmd.ExecuteReader())
                         {
                             roleFound = rdr.Read();
@@ -464,7 +464,7 @@
         /// </summary>
         /// <param name="usernames">A string array of user names to be removed from the specified roles.</param>
         /// <param name="roleNames">A string array of role names to remove the specified user names from.</param>
-        public override void RemoveUsersFromRoles(string[] usernames, string[] roleNames)
+        public void RemoveUsersFromRoles(string[] usernames, string[] roleNames)
         {
 
             using (var conn = this.CreateConnection())
@@ -484,7 +484,7 @@
 
                             //parms.Add(conn.CreateParameter(FormatParamName("blogid"), Blog.CurrentInstance.Id.ToString()));
                             //parms.Add(conn.CreateParameter(FormatParamName("user"), user));
-                            
+
                             //int userId;
                             //try
                             //{
@@ -533,7 +533,7 @@
         /// </summary>
         /// <param name="roleName">The name of the role to search for in the data source.</param>
         /// <returns>The role exists.</returns>
-        public override bool RoleExists(string roleName)
+        public bool RoleExists(string roleName)
         {
             var roleFound = false;
 

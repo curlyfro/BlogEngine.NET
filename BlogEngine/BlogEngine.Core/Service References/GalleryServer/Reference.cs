@@ -12,17 +12,17 @@
 // Generation date: 5/19/2013 12:18:41 PM
 namespace BlogEngine.Core.GalleryServer
 {
-    
+
     /// <summary>
     /// There are no comments for GalleryFeedContext in the schema.
     /// </summary>
-    public partial class GalleryFeedContext : global::System.Data.Services.Client.DataServiceContext
+    public partial class GalleryFeedContext : global::Microsoft.OData.Client.DataServiceContext
     {
         /// <summary>
         /// Initialize a new GalleryFeedContext object.
         /// </summary>
         [System.CodeDom.Compiler.GeneratedCodeAttribute("System.Data.Services.Design", "1.0.0")]
-        public GalleryFeedContext(global::System.Uri serviceRoot) : 
+        public GalleryFeedContext(global::System.Uri serviceRoot) :
                 base(serviceRoot)
         {
             this.ResolveName = new global::System.Func<global::System.Type, string>(this.ResolveNameFromType);
@@ -62,7 +62,7 @@ namespace BlogEngine.Core.GalleryServer
         /// There are no comments for Packages in the schema.
         /// </summary>
         [System.CodeDom.Compiler.GeneratedCodeAttribute("System.Data.Services.Design", "1.0.0")]
-        public global::System.Data.Services.Client.DataServiceQuery<PublishedPackage> Packages
+        public global::Microsoft.OData.Client.DataServiceQuery<PublishedPackage> Packages
         {
             get
             {
@@ -74,12 +74,12 @@ namespace BlogEngine.Core.GalleryServer
             }
         }
         [System.CodeDom.Compiler.GeneratedCodeAttribute("System.Data.Services.Design", "1.0.0")]
-        private global::System.Data.Services.Client.DataServiceQuery<PublishedPackage> _Packages;
+        private global::Microsoft.OData.Client.DataServiceQuery<PublishedPackage> _Packages;
         /// <summary>
         /// There are no comments for Screenshots in the schema.
         /// </summary>
         [System.CodeDom.Compiler.GeneratedCodeAttribute("System.Data.Services.Design", "1.0.0")]
-        public global::System.Data.Services.Client.DataServiceQuery<PublishedScreenshot> Screenshots
+        public global::Microsoft.OData.Client.DataServiceQuery<PublishedScreenshot> Screenshots
         {
             get
             {
@@ -91,7 +91,7 @@ namespace BlogEngine.Core.GalleryServer
             }
         }
         [System.CodeDom.Compiler.GeneratedCodeAttribute("System.Data.Services.Design", "1.0.0")]
-        private global::System.Data.Services.Client.DataServiceQuery<PublishedScreenshot> _Screenshots;
+        private global::Microsoft.OData.Client.DataServiceQuery<PublishedScreenshot> _Screenshots;
         /// <summary>
         /// There are no comments for Packages in the schema.
         /// </summary>
@@ -116,9 +116,9 @@ namespace BlogEngine.Core.GalleryServer
     /// Id
     /// Version
     /// </KeyProperties>
-    [global::System.Data.Services.Common.EntitySetAttribute("Packages")]
-    [global::System.Data.Services.Common.HasStreamAttribute()]
-    [global::System.Data.Services.Common.DataServiceKeyAttribute("Id", "Version")]
+    [global::Microsoft.OData.Client.EntitySetAttribute("Packages")]
+    [global::Microsoft.OData.Client.HasStreamAttribute()]
+    [global::Microsoft.OData.Client.DataServiceKeyAttribute("Id", "Version")]
     public partial class PublishedPackage : global::System.ComponentModel.INotifyPropertyChanged
     {
         /// <summary>
@@ -868,7 +868,7 @@ namespace BlogEngine.Core.GalleryServer
         /// There are no comments for Screenshots in the schema.
         /// </summary>
         [System.CodeDom.Compiler.GeneratedCodeAttribute("System.Data.Services.Design", "1.0.0")]
-        public global::System.Data.Services.Client.DataServiceCollection<PublishedScreenshot> Screenshots
+        public global::Microsoft.OData.Client.DataServiceCollection<PublishedScreenshot> Screenshots
         {
             get
             {
@@ -881,7 +881,7 @@ namespace BlogEngine.Core.GalleryServer
             }
         }
         [System.CodeDom.Compiler.GeneratedCodeAttribute("System.Data.Services.Design", "1.0.0")]
-        private global::System.Data.Services.Client.DataServiceCollection<PublishedScreenshot> _Screenshots = new global::System.Data.Services.Client.DataServiceCollection<PublishedScreenshot>(null, System.Data.Services.Client.TrackingMode.None);
+        private global::Microsoft.OData.Client.DataServiceCollection<PublishedScreenshot> _Screenshots = new global::Microsoft.OData.Client.DataServiceCollection<PublishedScreenshot>(null, Microsoft.OData.Client.TrackingMode.None);
         [System.CodeDom.Compiler.GeneratedCodeAttribute("System.Data.Services.Design", "1.0.0")]
         public event global::System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
         [System.CodeDom.Compiler.GeneratedCodeAttribute("System.Data.Services.Design", "1.0.0")]
@@ -899,8 +899,8 @@ namespace BlogEngine.Core.GalleryServer
     /// <KeyProperties>
     /// Id
     /// </KeyProperties>
-    [global::System.Data.Services.Common.EntitySetAttribute("Screenshots")]
-    [global::System.Data.Services.Common.DataServiceKeyAttribute("Id")]
+    [global::Microsoft.OData.Client.EntitySetAttribute("Screenshots")]
+    [global::Microsoft.OData.Client.DataServiceKeyAttribute("Id")]
     public partial class PublishedScreenshot : global::System.ComponentModel.INotifyPropertyChanged
     {
         /// <summary>

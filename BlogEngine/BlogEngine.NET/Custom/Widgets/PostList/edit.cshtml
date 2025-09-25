@@ -9,23 +9,39 @@
     var showDesc = false;
     var showDate = false;
 
-    var widgetId = Request.QueryString["id"];
+    // For validation errors
+    string validationErrorMessage = null;
+
+    var widgetId = Context.Request.Query["id"].ToString();
     var settings = Common.GetSettings(widgetId);
-    Validation.Add("txtNumberOfPosts",
-        Validator.Required("Field is required"),
-        Validator.Integer("Field is numeric")
-    );
-    if (IsPost)
+
+    var isPost = Context.Request.Method == "POST";
+    if (isPost)
     {
-        if (Validation.IsValid())
+        var formValid = true;
+        var postValueStr = Context.Request.Form["txtNumberOfPosts"].ToString();
+
+        // Manual validation
+        if (string.IsNullOrWhiteSpace(postValueStr))
         {
-            settings["numberofposts"] = Request.Form["txtNumberOfPosts"];
-            settings["cutegory"] = Request.Form["ddlCategories"];
-            settings["author"] = Request.Form["ddlAuthors"];
-            settings["sortorder"] = Request.Form["ddlSortBy"];
-            settings["showimg"] = Request.Form["cbShowImg"] == "on" ? "true" : "false";
-            settings["showdesc"] = Request.Form["cbShowDesc"] == "on" ? "true" : "false";
-            settings["showdate"] = Request.Form["cbShowDate"] == "on" ? "true" : "false";
+            validationErrorMessage = "Field is required";
+            formValid = false;
+        }
+        else if (!int.TryParse(postValueStr, out _))
+        {
+            validationErrorMessage = "Field is numeric";
+            formValid = false;
+        }
+
+        if (formValid)
+        {
+            settings["numberofposts"] = Context.Request.Form["txtNumberOfPosts"].ToString();
+            settings["cutegory"] = Context.Request.Form["ddlCategories"].ToString();
+            settings["author"] = Context.Request.Form["ddlAuthors"].ToString();
+            settings["sortorder"] = Context.Request.Form["ddlSortBy"].ToString();
+            settings["showimg"] = Context.Request.Form["cbShowImg"].ToString() == "on" ? "true" : "false";
+            settings["showdesc"] = Context.Request.Form["cbShowDesc"].ToString() == "on" ? "true" : "false";
+            settings["showdate"] = Context.Request.Form["cbShowDate"].ToString() == "on" ? "true" : "false";
             Common.SaveSettings(settings, widgetId);
             @:
             <script type="text/javascript">window.parent.toastr.success("Completed");</script>
@@ -50,10 +66,11 @@
     }
     var authorList = new List<SelectListItem>();
     authorList.Add(new SelectListItem { Text = "All", Selected = selAuthor == "All" });
-    var authors = Membership.GetAllUsers();
-    foreach (var author in authors)
+    // Note: Membership.GetAllUsers() is not available in ASP.NET Core
+    // This is a temporary solution until proper user retrieval is implemented
+    if (!string.IsNullOrEmpty(selAuthor) && selAuthor != "All")
     {
-        authorList.Add(new SelectListItem { Text = author.ToString(), Selected = author.ToString() == selAuthor });
+        authorList.Add(new SelectListItem { Text = selAuthor, Selected = true });
     }
     var orderList = new List<SelectListItem>
     {
@@ -74,7 +91,10 @@
         <div class="form-group">
             <label for="txtNumberOfPosts">@Resources.labels.numberOfPosts</label>
             @Html.TextBox("txtNumberOfPosts", numberOfPosts, new { @class = "form-control" })
-            @Html.ValidationMessage("txtNumberOfPosts")
+            @if (!string.IsNullOrEmpty(validationErrorMessage))
+            {
+                <span class="field-validation-error">@validationErrorMessage</span>
+            }
         </div>
         <div class="form-group">
             <label for="ddlCategories">@Resources.labels.category</label>

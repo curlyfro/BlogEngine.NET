@@ -1,0 +1,76 @@
+
+@inherits LayoutComponentBase
+@using BlogEngine.Core
+@inject NavigationManager NavigationManager
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Account Login</title>
+    <meta name="description" content="Account Login Membership User Password" />
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge, chrome=1" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link rel="stylesheet" href="account.css" />
+    @HeadContent
+</head>
+<body class="@Resources.labels.LangDirection">
+    <div class="account">
+        <div class="account-header text-center">
+            <a href="https://blogengine.io/" target="_blank">
+                <img alt="BlogEngine.NET" src="../Content/images/blog/logo.png" />
+            </a>
+        </div>
+        <div id="StatusBox">
+            <div id="AdminStatus" style="display: none">@((MarkupString)AdminStatusHtml)</div>
+        </div>
+        <div class="account-box">
+            @Body
+        </div>
+    </div>
+
+@code {
+    [Parameter]
+    public RenderFragment HeadContent { get; set; }
+
+    private string AdminStatusHtml { get; set; } = string.Empty;
+    private string AdminStatusClass { get; set; } = string.Empty;
+
+        protected override void OnInitialized()
+        {
+            List<string> resources = new List<string>() {
+                "passwordIsRequried",
+                "emailIsRequired",
+                "emailIsInvalid",
+                "userNameIsRequired",
+                "newAndConfirmPasswordMismatch",
+                "confirmPasswordIsRequired",
+                "oldPasswordIsRequired",
+                "newPasswordIsRequired",
+                "passwordAndConfirmPasswordIsMatch",
+                "minPassLengthInChars"
+            };
+
+            // In Blazor, we'll handle localized strings differently
+            // JavaScript interop would be implemented separately if needed
+        }
+
+        public void SetStatus(string status, string msg)
+        {
+            AdminStatusClass = status;
+            AdminStatusHtml = $"{System.Net.WebUtility.HtmlEncode(msg)}<a href=\"javascript:HideStatus()\" style=\"width:20px;float:right\">X</a>";
+            StateHasChanged();
+        }
+
+        // This method would be called from JavaScript interop if needed
+        public void HideStatus()
+        {
+            AdminStatusHtml = string.Empty;
+            StateHasChanged();
+        }
+    }
+</body>
+</html>

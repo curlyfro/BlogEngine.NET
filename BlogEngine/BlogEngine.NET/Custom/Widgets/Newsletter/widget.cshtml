@@ -3,7 +3,7 @@
     var showThanks = false;
     var showForm = false;
     var showMsg = false;
-    var email = Request.Form["txtNewsletterEmail"];
+    var email = Context.Request.Form["txtNewsletterEmail"].ToString();
 
     if (IsPost)
     {

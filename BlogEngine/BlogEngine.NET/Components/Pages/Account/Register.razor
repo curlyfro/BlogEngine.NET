@@ -1,0 +1,163 @@
+@namespace BlogEngine.NET.Components.Pages.Account.Register
+
+@page "/Account/register"
+@rendermode InteractiveServer
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.Extensions.Logging
+@using System
+@using System.Linq
+@using System.Web.Security
+@using BlogEngine.Core
+@using Resources
+@using Microsoft.AspNetCore.Http
+@using Microsoft.AspNetCore.Identity
+@inject ILogger<Register> Logger
+@inject NavigationManager NavigationManager
+@inject UserManager<IdentityUser> UserManager
+
+<PageTitle>Register</PageTitle>
+
+<h1 id="CreateHdr" class="account-title">@Resources.labels.createAccount</h1>
+<div class="account-body">
+    <EditForm Model="@userModel" OnValidSubmit="CreateUser" FormName="RegisterUser">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="form-group first-child">
+            <label class="label-up" for="UserName">@Resources.labels.userName:</label>
+            <div class="boxRound">
+                <InputText id="UserName" @bind-Value="userModel.UserName" class="textEntry form-control" />
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="label-up" for="Email">@Resources.labels.email:</label>
+            <div class="boxRound">
+                <InputText id="Email" @bind-Value="userModel.Email" class="textEntry form-control" />
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="label-up" for="Password">@String.Format(Resources.labels.passwordMinimumCharacters, MinRequiredPasswordLength)</label>
+            <div class="boxRound">
+                <InputText id="Password" @bind-Value="userModel.Password" type="password" class="passwordEntry form-control" />
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="label-up" for="ConfirmPassword">@Resources.labels.confirmPassword:</label>
+            <div class="boxRound">
+                <InputText id="ConfirmPassword" @bind-Value="userModel.ConfirmPassword" type="password" class="passwordEntry form-control" />
+            </div>
+        </div>
+
+        <RecaptchaControl @ref="recaptcha" />
+
+        <div class="btn-wrapper text-center">
+            <button type="submit" class="btn btn-success btn-block" onclick="return ValidateNewUser()">@Resources.labels.createUser</button>
+        </div>
+    </EditForm>
+
+    <hr />
+
+    <div class="account-body text-center text-uppercase">
+        @Resources.labels.alreadyHaveAccount
+        <a href="@(Utils.RelativeWebRoot + "Account/login")">@Resources.labels.loginNow</a>
+    </div>
+</div>
+
+<input type="hidden" id="hdnPassLength" value="@MinRequiredPasswordLength" />
+
+@code {
+    private UserModel userModel = new UserModel();
+    private RecaptchaControl recaptcha;
+    private int MinRequiredPasswordLength = 6; // Default value for password length
+    private string continueUrl;
+    private RequestDelegate _next = null;
+
+    protected override void OnInitialized()
+    {
+        if (BlogSettings.Instance.CreateBlogOnSelfRegistration && BlogEngine.Core.Blog.CurrentInstance.IsPrimary)
+        {
+            NavigationManager.NavigateTo("create-blog");
+        }
+
+        var returnUrl = NavigationManager.Uri.Contains("ReturnUrl=")
+            ? NavigationManager.Uri.Split("ReturnUrl=")[1]
+            : null;
+        continueUrl = returnUrl;
+
+        // if self registration not allowed, redirect to login
+        if (!BlogSettings.Instance.EnableSelfRegistration)
+        {
+            NavigationManager.NavigateTo(Utils.RelativeWebRoot + "Account/login");
+        }
+    }
+
+    private async Task CreateUser()
+    {
+        // Check if user already exists
+        if (await UserManager.FindByNameAsync(userModel.UserName) != null)
+        {
+            // In Blazor, we would use a notification service or state variable to show this message
+            // For now, we'll log it
+            Logger.LogWarning(Resources.labels.anotherUserName);
+            return;
+        }
+        else if (await UserManager.FindByEmailAsync(userModel.Email) != null)
+        {
+            Logger.LogWarning(Resources.labels.anotherEmail);
+            return;
+        }
+        else if (recaptcha != null)
+        {
+            recaptcha.Validate();
+
+            if (!recaptcha.IsValid)
+            {
+                Logger.LogWarning("Captcha invalid.");
+                return;
+            }
+        }
+
+        // Create the user
+        var user = new IdentityUser { UserName = userModel.UserName, Email = userModel.Email };
+        var result = await UserManager.CreateAsync(user, userModel.Password);
+
+        if (result.Succeeded)
+        {
+            // Add user to role if specified
+            if (!string.IsNullOrEmpty(BlogSettings.Instance.SelfRegistrationInitialRole))
+            {
+                string role = BlogSettings.Instance.SelfRegistrationInitialRole;
+                await UserManager.AddToRoleAsync(user, role);
+            }
+
+            // Sign in the user
+            Security.AuthenticateUser(userModel.UserName, userModel.Password, false);
+
+            if (String.IsNullOrEmpty(continueUrl))
+            {
+                continueUrl = Utils.RelativeWebRoot;
+            }
+
+            NavigationManager.NavigateTo(continueUrl);
+        }
+    }
+
+    public Register(RequestDelegate next)
+    {
+        _next = next;
+    }
+
+    public class UserModel
+    {
+        public string UserName { get; set; }
+        public string Email { get; set; }
+        public string Password { get; set; }
+        public string ConfirmPassword { get; set; }
+    }
+}
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.getElementById('UserName').focus();
+    });
+</script>

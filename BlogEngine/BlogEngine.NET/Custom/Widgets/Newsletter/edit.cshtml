@@ -2,7 +2,7 @@
 @{
     if (IsPost)
     {
-        var emailToDelete = Request.Form["hdnEmail"].Trim();
+        var emailToDelete = Context.Request.Form["hdnEmail"].ToString().Trim();
         if (emailToDelete.Length > 0)
         {
             Newsletter.RemoveEmail(emailToDelete);

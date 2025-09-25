@@ -1,14 +1,14 @@
-﻿using BlogEngine.Core.Web.Extensions;
+using BlogEngine.Core.Web.Extensions;
 
 namespace App_Code.Extensions
 {
-    using System;
-    using System.IO;
-    using System.Web.Hosting;
-    using System.Collections.Generic;
-    using BlogEngine.Core;
-    using BlogEngine.Core.Web.Controls;
-    using System.Web;
+using System;
+using System.IO;
+using System.Collections.Generic;
+using BlogEngine.Core;
+using BlogEngine.Core.Web.Controls;
+using System.Web;
+using Microsoft.AspNetCore.Hosting;
 
     /// <summary>
     /// Subscribes to Log events and records the events in a file.
@@ -67,7 +67,9 @@ namespace App_Code.Extensions
                 HttpContext context = HttpContext.Current;
                 if (context == null)
                 {
-                    return HostingEnvironment.MapPath(Path.Combine(BlogConfig.StorageLocation, BaseFilename));
+                    // For .NET Core, we'll simply combine paths without mapping
+                    string path = BlogConfig.StorageLocation.TrimStart('~', '/').Replace('/', Path.DirectorySeparatorChar);
+                    return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, path, BaseFilename);
                 }
 
                 Guid blogId = Blog.CurrentInstance.Id;
@@ -78,7 +80,9 @@ namespace App_Code.Extensions
                     {
                         if (!blogsfileName.ContainsKey(blogId))
                         {
-                            blogsfileName[blogId] = HostingEnvironment.MapPath(Path.Combine(Blog.CurrentInstance.StorageLocation, BaseFilename));
+                            // For .NET Core, we'll simply combine paths without mapping
+                            string path = Blog.CurrentInstance.StorageLocation.TrimStart('~', '/').Replace('/', Path.DirectorySeparatorChar);
+                            blogsfileName[blogId] = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, path, BaseFilename);
                         }
                     }
                 }

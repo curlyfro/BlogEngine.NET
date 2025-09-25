@@ -1,19 +1,80 @@
-﻿namespace BlogEngine.Core.Providers
+namespace BlogEngine.Core.Providers
 {
     // Written by: Roman D. Clarkson
     // http://www.romanclarkson.com  inspirit@romanclarkson.com
-    using System;
-    using System.Collections.Generic;
-    using System.Collections.Specialized;
-    using System.Configuration.Provider;
-    using System.IO;
-    using System.Linq;
-    using System.Security.Permissions;
-    using System.Web;
-    using System.Web.Hosting;
-    using System.Web.Security;
-    using System.Xml;
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Configuration.Provider;
+using System.IO;
+using System.Linq;
+using System.Security.Permissions;
+using System.Web;
+using System.Xml;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Hosting;
 
+
+    /// <summary>
+    /// Abstract base class for role providers
+    /// </summary>
+    public abstract class RoleProvider : ProviderBase
+    {
+        /// <summary>
+        /// Gets or sets the name of the application to store and retrieve role information for.
+        /// </summary>
+        public abstract string ApplicationName { get; set; }
+
+        /// <summary>
+        /// Adds the specified user names to the specified roles for the configured applicationName.
+        /// </summary>
+        public abstract void AddUsersToRoles(string[] usernames, string[] roleNames);
+
+        /// <summary>
+        /// Adds a new role to the data source for the configured applicationName.
+        /// </summary>
+        public abstract void CreateRole(string roleName);
+
+        /// <summary>
+        /// Removes a role from the data source for the configured applicationName.
+        /// </summary>
+        public abstract bool DeleteRole(string roleName, bool throwOnPopulatedRole);
+
+        /// <summary>
+        /// Gets an array of user names in a role where the user name contains the specified user name to match.
+        /// </summary>
+        public abstract string[] FindUsersInRole(string roleName, string usernameToMatch);
+
+        /// <summary>
+        /// Gets a list of all the roles for the configured applicationName.
+        /// </summary>
+        public abstract string[] GetAllRoles();
+
+        /// <summary>
+        /// Gets a list of the roles that a specified user is in for the configured applicationName.
+        /// </summary>
+        public abstract string[] GetRolesForUser(string username);
+
+        /// <summary>
+        /// Gets a list of users in the specified role for the configured applicationName.
+        /// </summary>
+        public abstract string[] GetUsersInRole(string roleName);
+
+        /// <summary>
+        /// Gets a value indicating whether the specified user is in the specified role for the configured applicationName.
+        /// </summary>
+        public abstract bool IsUserInRole(string username, string roleName);
+
+        /// <summary>
+        /// Removes the specified user names from the specified roles for the configured applicationName.
+        /// </summary>
+        public abstract void RemoveUsersFromRoles(string[] usernames, string[] roleNames);
+
+        /// <summary>
+        /// Gets a value indicating whether the specified role name already exists in the role data source for the configured applicationName.
+        /// </summary>
+        public abstract bool RoleExists(string roleName);
+    }
 
     /// <summary>
     /// The xml role provider.
@@ -42,6 +103,11 @@
         /// </summary>
         private string xmlFileName;
 
+        /// <summary>
+        /// The web host environment
+        /// </summary>
+        private static IWebHostEnvironment webHostEnvironment;
+
         #endregion
 
         #region Properties
@@ -52,10 +118,10 @@
             {
                 string location = Blog.CurrentInstance.StorageLocation;
 
-                string fullyQualifiedPath =
-                    HostingEnvironment.MapPath(
-                        VirtualPathUtility.Combine(
-                        VirtualPathUtility.AppendTrailingSlash(HttpRuntime.AppDomainAppVirtualPath), location + xmlFileName));
+                string appPath = webHostEnvironment?.WebRootPath ??
+                    Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+
+                string fullyQualifiedPath = Path.Combine(appPath, location + xmlFileName);
 
                 return fullyQualifiedPath;
             }
@@ -87,10 +153,10 @@
         /// Adds the specified user names to the specified roles for the configured applicationName.
         /// </summary>
         /// <param name="usernames">
-        /// A string array of user names to be added to the specified roles. 
+        /// A string array of user names to be added to the specified roles.
         /// </param>
         /// <param name="roleNames">
-        /// A string array of the role names to add the specified user names to. 
+        /// A string array of the role names to add the specified user names to.
         /// </param>
         public override void AddUsersToRoles(string[] usernames, string[] roleNames)
         {
@@ -239,7 +305,7 @@
         /// A string array containing the names of all the users who are members of the specified role for the configured applicationName.
         /// </returns>
         /// <param name="roleName">
-        /// The name of the role to get the list of users for. 
+        /// The name of the role to get the list of users for.
         /// </param>
         public override string[] GetUsersInRole(string roleName)
         {
@@ -248,6 +314,15 @@
                     where role.Name.Equals(roleName, StringComparison.OrdinalIgnoreCase)
                     from user in role.Users
                     select user.ToLowerInvariant()).ToArray();
+        }
+
+        /// <summary>
+        /// Sets the web host environment.
+        /// </summary>
+        /// <param name="hostEnvironment">The web host environment.</param>
+        public static void SetWebHostEnvironment(IWebHostEnvironment hostEnvironment)
+        {
+            webHostEnvironment = hostEnvironment;
         }
 
         /// <summary>
@@ -356,10 +431,10 @@
         /// Removes the specified user names from the specified roles for the configured applicationName.
         /// </summary>
         /// <param name="usernames">
-        /// A string array of user names to be removed from the specified roles. 
+        /// A string array of user names to be removed from the specified roles.
         /// </param>
         /// <param name="roleNames">
-        /// A string array of role names to remove the specified user names from. 
+        /// A string array of role names to remove the specified user names from.
         /// </param>
         public override void RemoveUsersFromRoles(string[] usernames, string[] roleNames)
         {
@@ -407,7 +482,7 @@
         /// true if the role name already exists in the data source for the configured applicationName; otherwise, false.
         /// </returns>
         /// <param name="roleName">
-        /// The name of the role to search for in the data source. 
+        /// The name of the role to search for in the data source.
         /// </param>
         public override bool RoleExists(string roleName)
         {
@@ -492,10 +567,10 @@
         {
             this.userNames = new List<string>();
 
-            foreach (MembershipUser user in Membership.GetAllUsers())
-            {
-                this.userNames.Add(user.UserName);
-            }
+            // Note: Membership.GetAllUsers() is not available in ASP.NET Core
+            // This should be replaced with ASP.NET Core Identity's UserManager
+            // For migration purposes, we're initializing with an empty list
+            // TODO: Replace with proper ASP.NET Core Identity user retrieval
         }
 
         /// <summary>

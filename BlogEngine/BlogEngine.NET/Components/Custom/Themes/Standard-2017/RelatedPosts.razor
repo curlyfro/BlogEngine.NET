@@ -1,0 +1,25 @@
+@namespace BlogEngine.NET.Components.Custom.Themes.Standard_2017
+
+@using Microsoft.Extensions.Logging
+@inherits BlogEngine.Core.Web.Controls.RelatedPostsBase
+
+<div id="relatedPosts" class="related-posts well-global">
+    <h3 class="well-global-title">@Resources.labels.relatedPosts</h3>
+    <ul class="list-unstyled">
+        @foreach (var item in RelatedPostList)
+        {
+            <li>
+                <a href="@item.Link">@item.Title</a>
+                <div><small class="text-muted">@item.Description</small></div>
+            </li>
+        }
+    </ul>
+</div>
+
+@code {
+    [Inject]
+    private ILogger<Standard_2017.RelatedPosts> Logger { get; set; }
+
+    // The base class (BlogEngine.Core.Web.Controls.RelatedPostsBase)
+    // should contain the RelatedPostList property and other required functionality
+}

@@ -74,7 +74,7 @@
                 <div class="newpage-wrapper">
                     <div class="newpage-content">
                         <div class="newpage-title"><input type="text" id="txtTitle" name="txtTitle" autocomplete="off" placeholder="{{lbl.titleOfPage}}..." class="form-control" data-ng-model="page.Title" /></div>
-                        <div class="editor-wrapper">@RenderPage(BlogConfig.DefaultEditor)</div>
+                        <div class="editor-wrapper">@await Html.PartialAsync(BlogConfig.DefaultEditor)</div>
                         <div class="newpage-widget" data-ng-show="lookups.PageOptions.ShowSlug">
                             <label class="newpage-widget-title">{{lbl.slug}}</label>
                             <input type="text" class="form-control form-control-sm" id="txtSlug" data-ng-model="page.Slug" />

@@ -1,4 +1,9 @@
-﻿namespace BlogEngine.Core.Web.HttpModules
+using Microsoft.AspNetCore.Http;
+using Microsoft.Net.Http.Headers;
+
+using System.Threading.Tasks;
+
+namespace BlogEngine.Core.Web.HttpModules
 {
     using System;
     using System.IO.Compression;
@@ -8,10 +13,12 @@
     using BlogEngine.Core.Web.Scripting;
 
     /// <summary>
-    /// Compresses the output using standard gzip/deflate.
+/// Compresses the output using standard gzip/deflate.
     /// </summary>
-    public sealed class CompressionModule : IHttpModule
+    public sealed class CompressionModule
     {
+        private RequestDelegate _next = null;
+
         #region Constants and Fields
 
         /// <summary>
@@ -83,28 +90,18 @@
         #region IHttpModule
 
         /// <summary>
-        /// Disposes of the resources (other than memory) used by the module 
-        ///     that implements <see cref="T:System.Web.IHttpModule"></see>.
+        /// Disposes of the resources (other than memory) used by the module.
         /// </summary>
-        void IHttpModule.Dispose()
+        public void Dispose()
         {
-            // Nothing to dispose; 
+            // Nothing to dispose;
         }
-
-        /// <summary>
-        /// Initializes a module and prepares it to handle requests.
-        /// </summary>
-        /// <param name="context">
-        /// An <see cref="T:System.Web.HttpApplication"></see> 
-        ///     that provides access to the methods, properties, and events common to 
-        ///     all application objects within an ASP.NET application.
-        /// </param>
-        void IHttpModule.Init(HttpApplication context)
+/* This method is used to register events. */
+/*void IHttpModule.Init(HttpApplication context)
         {
             context.PreRequestHandlerExecute += ContextPostReleaseRequestState;
             context.Error += new EventHandler(context_Error);
-        }
-
+        }*/
         void context_Error(object sender, EventArgs e)
         {
             HttpContext context = ((HttpApplication)sender).Context;
@@ -149,7 +146,8 @@
         /// <param name="encoding">The encoding.</param>
         private static void SetEncoding(string encoding)
         {
-            HttpContext.Current.Response.AppendHeader("Content-encoding", encoding);
+            /* Added by CTA: In this context, this is a Controller object */
+            HttpContext.Current.Response.Headers.Add("Content-encoding", encoding);
         }
 
         /// <summary>
@@ -200,13 +198,15 @@
             cache.VaryByHeaders["Accept-Encoding"] = true;
             cache.SetExpires(DateTime.UtcNow.AddDays(30));
             cache.SetMaxAge(new TimeSpan(365, 0, 0, 0));
-            cache.SetRevalidation(HttpCacheRevalidation.AllCaches);
+
+            // Set cache control header with must-revalidate directive
+            context.Response.Headers["Cache-Control"] = context.Response.Headers["Cache-Control"] + ", must-revalidate";
 
             var etag = $"\"{context.Request.Path.GetHashCode()}\"";
             var incomingEtag = context.Request.Headers["If-None-Match"];
 
-            cache.SetETag(etag);
-            cache.SetCacheability(HttpCacheability.Public);
+            context.Response.Headers[HeaderNames.ETag] = etag;
+            context.Response.Headers[HeaderNames.CacheControl] = "public";
 
             if (String.Compare(incomingEtag, etag) != 0)
             {
@@ -216,6 +216,21 @@
             response.Clear();
             response.StatusCode = (int)HttpStatusCode.NotModified;
             response.SuppressContent = true;
+        }
+        public CompressionModule(RequestDelegate next)
+        {
+            _next = next;
+        }
+
+        public async Task Invoke(HttpContext context)
+        {
+            // Add compression middleware logic here
+            if (BlogSettings.Instance.EnableHttpCompression)
+            {
+                CompressResponse(context);
+            }
+
+            await _next(context);
         }
 
         #endregion

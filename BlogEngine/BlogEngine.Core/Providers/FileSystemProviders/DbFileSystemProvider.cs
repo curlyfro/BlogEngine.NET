@@ -1,7 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Configuration;
+using System.Configuration;
 using System.Collections.Specialized;
 using System.Configuration.Provider;
 
@@ -96,7 +96,7 @@ namespace BlogEngine.Core.Providers
         /// <summary>
         /// active web.config connection string, defined by the blogProvider sections
         /// </summary>
-        private string connectionString { get { return WebConfigurationManager.ConnectionStrings[this.connStringName].ConnectionString; } }
+        private string connectionString { get { return ConfigurationManager.ConnectionStrings[this.connStringName].ConnectionString; } }
         #endregion
 
         #region Methods
@@ -152,7 +152,6 @@ namespace BlogEngine.Core.Providers
             }
             db.FileStoreDirectories.InsertOnSubmit(dir);
             db.SubmitChanges();
-            db.Dispose();
             return GetDirectory(VirtualPath);
         }
 
@@ -178,7 +177,6 @@ namespace BlogEngine.Core.Providers
             }
             db.FileStoreDirectories.DeleteAllOnSubmit(query);
             db.SubmitChanges();
-            db.Dispose();
         }
 
         /// <summary>
@@ -199,7 +197,7 @@ namespace BlogEngine.Core.Providers
         /// <returns>the directory object</returns>
         public override FileSystem.Directory GetDirectory(string VirtualPath)
         {
-            return GetDirectory(VirtualPath, true);   
+            return GetDirectory(VirtualPath, true);
         }
 
         /// <summary>
@@ -217,11 +215,9 @@ namespace BlogEngine.Core.Providers
                 var directory = db.FileStoreDirectories.FirstOrDefault(x => x.BlogID == Blog.CurrentInstance.Id && x.ParentID == null);
                 if (directory == null)
                 {
-                    db.Dispose();
                     return this.CreateDirectory(VirtualPath);
                 }
                 var obj = directory.CopyToDirectory();
-                db.Dispose();
                 return obj;
             }
             else
@@ -238,11 +234,9 @@ namespace BlogEngine.Core.Providers
                             CreateDirectory(cPath);
                     }
                     var nObj = GetDirectory(VirtualPath);
-                    db.Dispose();
                     return nObj;
                 }
                 var obj = dir.CopyToDirectory();
-                db.Dispose();
                 return obj;
             }
         }
@@ -282,7 +276,6 @@ namespace BlogEngine.Core.Providers
             List<FileSystem.Directory> directories = new List<FileSystem.Directory>();
             foreach (var d in dirs)
                 directories.Add(d.CopyToDirectory());
-            db.Dispose();
             return directories;
         }
 
@@ -298,7 +291,6 @@ namespace BlogEngine.Core.Providers
             if (fileDir == null)
                 return new List<FileSystem.File>();
             var arr = fileDir.FileStoreFiles.Select(x => x.CopyToFile()).ToList();
-            db.Dispose();
             return arr;
         }
 
@@ -311,7 +303,6 @@ namespace BlogEngine.Core.Providers
         {
             var db = new FileSystem.FileStoreDb(this.connectionString);
             var file = db.FileStoreFiles.FirstOrDefault(x => x.FullPath == VirtualPath.VirtualPathToDbPath() && x.FileStoreDirectory.BlogID == Blog.CurrentInstance.Id).CopyToFile();
-            db.Dispose();
             return file;
         }
 
@@ -324,7 +315,6 @@ namespace BlogEngine.Core.Providers
         {
             var db = new FileSystem.FileStoreDb(this.connectionString);
             var file = db.FileStoreFiles.FirstOrDefault(x => x.FullPath.ToLower() == VirtualPath.VirtualPathToDbPath() && x.FileStoreDirectory.BlogID == Blog.CurrentInstance.Id) == null;
-            db.Dispose();
             return file;
         }
 
@@ -338,7 +328,6 @@ namespace BlogEngine.Core.Providers
             var file = db.FileStoreFiles.Where(x => x.FullPath == VirtualPath.VirtualPathToDbPath() && x.FileStoreDirectory.BlogID == Blog.CurrentInstance.Id);
             db.FileStoreFiles.DeleteAllOnSubmit(file);
             db.SubmitChanges();
-            db.Dispose();
         }
 
         /// <summary>
@@ -370,7 +359,6 @@ namespace BlogEngine.Core.Providers
             {
                 if (!Overwrite)
                 {
-                    db.Dispose();
                     throw new Exception("File " + FileName + " already exists in this path.");
                 }
                 db.FileStoreFiles.DeleteAllOnSubmit(files);
@@ -390,7 +378,6 @@ namespace BlogEngine.Core.Providers
             };
             db.FileStoreFiles.InsertOnSubmit(file);
             db.SubmitChanges();
-            db.Dispose();
             return file.CopyToFile();
         }
 
@@ -406,7 +393,6 @@ namespace BlogEngine.Core.Providers
             if (file == null)
                 throw new ArgumentException("File not found in dataset");
             BaseFile.FileContents = file.Contents.ToArray();
-            db.Dispose();
             return BaseFile;
         }
 
@@ -443,7 +429,6 @@ namespace BlogEngine.Core.Providers
             }
             else
                 image.FileContents = thumbnail.contents.ToArray();
-            db.Dispose();
             return image;
         }
 
@@ -502,7 +487,7 @@ namespace BlogEngine.Core.Providers
         }
 
         /// <summary>
-        /// removes the virtual path of BlogStorageLocation + files from the virtual path. 
+        /// removes the virtual path of BlogStorageLocation + files from the virtual path.
         /// </summary>
         /// <param name="VirtualPath">the virtual path to replace against</param>
         /// <returns>the repleaced string</returns>

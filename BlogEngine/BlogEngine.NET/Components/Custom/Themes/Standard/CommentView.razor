@@ -1,0 +1,55 @@
+@namespace BlogEngine.NET.Components.Custom.Themes.Standard.CommentView
+
+@using Microsoft.Extensions.Logging
+@inherits BlogEngine.Core.Web.Controls.CommentViewBase
+@rendermode InteractiveServer
+
+<ul id="id_@Comment.Id">
+    <li class="comment-item">
+        <div class="comment-content @(Post.Author.Equals(Comment.Author, StringComparison.OrdinalIgnoreCase) ? " self" : "")">
+            @((MarkupString)Gravatar(48))
+            <div class="comment-author">
+                @if (Comment.Website != null)
+                {
+                    <a href="@Comment.Website" rel="nofollow" class="url fn">@Comment.Author</a>
+                }
+                else
+                {
+                    <a class="fn">@Comment.Author</a>
+                }
+            </div>
+            <div class="comment-text">
+                @((MarkupString)Text)
+            </div>
+            <div class="comment-replylink">
+                <span>@Comment.DateCreated.ToString("dd MMMM yyyy")</span> - @((MarkupString)ReplyToLink)
+            </div>
+            <div class="comment-adminlinks">
+                @((MarkupString)(AdminLinks.Length > 2 ? AdminLinks.Substring(2) : AdminLinks))
+            </div>
+        </div>
+        <div id="replies_@Comment.Id" style="@((Comment.Comments.Count == 0 || Comment.Email == "pingback" || Comment.Email == "trackback") ? "display:none;" : "")">
+            @if (Comment.Comments.Count > 0)
+            {
+                @foreach (var subComment in Comment.Comments)
+                {
+                    <CommentView Comment="subComment" Post="Post" />
+                }
+            }
+        </div>
+    </li>
+</ul>
+
+@code {
+    [Inject]
+    private ILogger<CommentView> Logger { get; set; }
+
+    // Note: This component inherits from BlogEngine.Core.Web.Controls.CommentViewBase
+    // which should already have all the necessary properties and methods like:
+    // - Comment
+    // - Post
+    // - Text
+    // - ReplyToLink
+    // - AdminLinks
+    // - Gravatar method
+}

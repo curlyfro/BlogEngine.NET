@@ -1,0 +1,313 @@
+@namespace BlogEngine.NET.Components.Pages.Contact
+
+@page "/contact"
+@rendermode InteractiveServer
+@using BlogEngine.Core
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.Extensions.Logging
+@using System.Net.Mail
+@using System.Text.RegularExpressions
+@inject ILogger<Contact> Logger
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+
+<div id="contact" class="contact-page page-global">
+    <div id="divForm" @ref="divFormRef" style="@(showForm ? "" : "display: none;")">
+        <h2 class="contact-page-title page-global-title">@Resources.labels.contact</h2>
+        <div class="contact-page-message">@BlogSettings.Instance.ContactFormMessage</div>
+        <EditForm Model="contactModel" OnValidSubmit="SendMessage" id="contactForm">
+            <DataAnnotationsValidator />
+            <div class="form-group">
+                <label for="txtName">@Resources.labels.name</label>
+                <InputText id="txtName" @bind-Value="contactModel.Name" class="field form-control" />
+                <ValidationMessage For="@(() => contactModel.Name)" class="required-field" />
+            </div>
+            <div class="form-group">
+                <label for="txtEmail">@Resources.labels.email</label>
+                <InputText id="txtEmail" @bind-Value="contactModel.Email" class="field form-control" />
+                <ValidationMessage For="@(() => contactModel.Email)" class="required-field" />
+            </div>
+            <div class="form-group">
+                <label for="txtSubject">@Resources.labels.subject</label>
+                <InputText id="txtSubject" @bind-Value="contactModel.Subject" class="field form-control" />
+                <ValidationMessage For="@(() => contactModel.Subject)" class="required-field" />
+            </div>
+            <div class="form-group">
+                <label for="txtMessage">@Resources.labels.message</label>
+                <InputTextArea id="txtMessage" @bind-Value="contactModel.Message" class="form-control" rows="5" />
+                <ValidationMessage For="@(() => contactModel.Message)" class="required-field" />
+            </div>
+            <div class="form-group">
+                @if (showAttachment)
+                {
+                    <label for="txtAttachment">@Resources.labels.attachFile</label>
+                    <InputFile id="txtAttachment" OnChange="HandleFileSelection" />
+                }
+            </div>
+            
+            @if (useCaptcha)
+            {
+                <div id="recaptcha-container">
+                    <!-- Recaptcha component would be implemented here -->
+                    <input type="hidden" id="hfCaptcha" @bind="captchaGuid" />
+                </div>
+            }
+            
+            <div class="text-right btn-wrapper">
+                <button type="submit" id="btnSend" class="btn btn-primary" @onclick="@(() => ValidateAndSend())">@Resources.labels.send</button>
+                @if (showStatusMessage)
+                {
+                    <div class="status-message">@BlogSettings.Instance.ContactErrorMessage</div>
+                }
+            </div>
+        </EditForm>
+    </div>
+    <div id="thanks" style="@(showThankYou ? "" : "display: none;")">
+        <div id="divThank">
+            <div>@BlogSettings.Instance.ContactThankMessage</div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private ContactModel contactModel = new ContactModel();
+    private bool showForm = true;
+    private bool showThankYou = false;
+    private bool showStatusMessage = false;
+    private bool showAttachment = false;
+    private bool useCaptcha = false;
+    private string captchaGuid = Guid.NewGuid().ToString();
+    private ElementReference divFormRef;
+    private IBrowserFile selectedFile;
+
+    protected override void OnInitialized()
+    {
+        // Check if attachment is enabled
+        showAttachment = BlogSettings.Instance.EnableContactAttachments;
+        
+        // Check if captcha should be used
+        useCaptcha = BlogSettings.Instance.EnableRecaptchaOnContactForm;
+        
+        // Get query parameters
+        var uri = NavigationManager.ToAbsoluteUri(NavigationManager.Uri);
+        if (Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query).TryGetValue("subject", out var subject))
+        {
+            contactModel.Subject = subject;
+        }
+        if (Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query).TryGetValue("name", out var name))
+        {
+            contactModel.Name = name;
+        }
+        if (Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query).TryGetValue("email", out var email))
+        {
+            contactModel.Email = email;
+        }
+
+        // Get cookie information
+        GetCookie();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await SetFocus();
+        }
+    }
+
+    private async Task SetFocus()
+    {
+        // Set focus on the first empty textbox
+        if (string.IsNullOrEmpty(contactModel.Name))
+        {
+            await JSRuntime.InvokeVoidAsync("focusElement", "txtName");
+        }
+        else if (string.IsNullOrEmpty(contactModel.Email))
+        {
+            await JSRuntime.InvokeVoidAsync("focusElement", "txtEmail");
+        }
+        else if (string.IsNullOrEmpty(contactModel.Subject))
+        {
+            await JSRuntime.InvokeVoidAsync("focusElement", "txtSubject");
+        }
+        else
+        {
+            await JSRuntime.InvokeVoidAsync("focusElement", "txtMessage");
+        }
+    }
+
+    private void HandleFileSelection(InputFileChangeEventArgs e)
+    {
+        selectedFile = e.File;
+    }
+
+    private async Task ValidateAndSend()
+    {
+        // This will be handled by the form validation and OnValidSubmit
+        if (useCaptcha)
+        {
+            bool isCaptchaValid = await ValidateCaptcha();
+            if (!isCaptchaValid)
+            {
+                await JSRuntime.InvokeVoidAsync("displayIncorrectCaptchaMessage");
+                return;
+            }
+        }
+    }
+
+    private async Task<bool> ValidateCaptcha()
+    {
+        // Implementation would depend on the captcha service being used
+        // This is a placeholder for the actual implementation
+        return true;
+    }
+
+    private void SendMessage()
+    {
+        bool success = SendEmail(contactModel.Email, contactModel.Name, contactModel.Subject, contactModel.Message);
+        showForm = !success;
+        showStatusMessage = !success;
+        showThankYou = success;
+        
+        if (success)
+        {
+            SetCookie();
+        }
+    }
+
+    private bool SendEmail(string email, string name, string subject, string message)
+    {
+        try
+        {
+            using (MailMessage mail = new MailMessage())
+            {
+                mail.From = new MailAddress(BlogSettings.Instance.Email, name);
+                mail.ReplyToList.Add(new MailAddress(email, name));
+
+                mail.To.Add(BlogSettings.Instance.Email);
+                mail.Subject = BlogSettings.Instance.EmailSubjectPrefix + " " + Resources.labels.email.ToLower() + " - " + subject;
+
+                mail.Body = "<div style=\"font: 11px verdana, arial\">";
+                mail.Body += System.Net.WebUtility.HtmlEncode(message).Replace("\n", "<br />") + "<br /><br />";
+                mail.Body += "<hr /><br />";
+                mail.Body += "<h3>" + Resources.labels.contactAuthorInformation + "</h3>";
+                mail.Body += "<div style=\"font-size:10px;line-height:16px\">";
+                mail.Body += "<strong>" + Resources.labels.name + ":</strong> " + System.Net.WebUtility.HtmlEncode(name) + "<br />";
+                mail.Body += "<strong>" + Resources.labels.email + ":</strong> " + System.Net.WebUtility.HtmlEncode(email) + "<br />";
+
+                if (ViewState.ContainsKey("url"))
+                    mail.Body += string.Format("<strong>" + Resources.labels.website + ":</strong> <a href=\"{0}\">{0}</a><br />", ViewState["url"]);
+
+                if (ViewState.ContainsKey("country"))
+                    mail.Body += "<strong>" + Resources.labels.countryCode + ":</strong> " + ((string)ViewState["country"]).ToUpperInvariant() + "<br />";
+
+                mail.Body += "<strong>" + Resources.labels.contactIPAddress + ":</strong> " + Utils.GetClientIP() + "<br />";
+                mail.Body += "<strong>" + Resources.labels.contactUserAgent + ":</strong> " + NavigationManager.Uri;
+
+                if (selectedFile != null)
+                {
+                    using (var stream = selectedFile.OpenReadStream())
+                    {
+                        var memoryStream = new MemoryStream();
+                        stream.CopyTo(memoryStream);
+                        memoryStream.Position = 0;
+                        
+                        Attachment attachment = new Attachment(memoryStream, selectedFile.Name);
+                        mail.Attachments.Add(attachment);
+                    }
+                }
+
+                if (Utils.SendMailMessage(mail).Length > 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error sending contact email");
+            return false;
+        }
+    }
+
+    #region Cookies
+
+    private void GetCookie()
+    {
+        try
+        {
+            var cookieValue = JSRuntime.InvokeAsync<string>("getCookie", "comment").Result;
+            if (!string.IsNullOrEmpty(cookieValue))
+            {
+                var cookieParts = cookieValue.Split('&');
+                foreach (var part in cookieParts)
+                {
+                    var keyValue = part.Split('=');
+                    if (keyValue.Length == 2)
+                    {
+                        var key = keyValue[0];
+                        var value = System.Net.WebUtility.UrlDecode(keyValue[1]);
+
+                        switch (key)
+                        {
+                            case "name":
+                                contactModel.Name = value;
+                                break;
+                            case "email":
+                                contactModel.Email = value;
+                                break;
+                            case "url":
+                                ViewState["url"] = value;
+                                break;
+                            case "country":
+                                ViewState["country"] = value;
+                                break;
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error retrieving cookie");
+        }
+    }
+
+    private void SetCookie()
+    {
+        try
+        {
+            var cookieValue = $"name={System.Net.WebUtility.UrlEncode(contactModel.Name)}&email={contactModel.Email}&url=&country=";
+            JSRuntime.InvokeVoidAsync("setCookie", "comment", cookieValue, 24 * 30); // 24 months expiry
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error setting cookie");
+        }
+    }
+
+    #endregion
+
+    // ViewState dictionary to mimic the original WebForms ViewState
+    private Dictionary<string, object> ViewState { get; set; } = new Dictionary<string, object>();
+
+    // Contact form model with validation
+    public class ContactModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Required")]
+        public string Name { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Required")]
+        [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "Please enter a valid email address")]
+        public string Email { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Required")]
+        public string Subject { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Required")]
+        public string Message { get; set; }
+    }
+}

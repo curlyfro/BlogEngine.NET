@@ -1,0 +1,16 @@
+@namespace BlogEngine.NET.Components.Custom.Controls.Defaults.PostView
+
+@using BlogEngine.Core.Web.Controls
+@using Microsoft.AspNetCore.Components
+@inherits PostViewBase
+@rendermode InteractiveServer
+
+<article class="post" id="post@(Index)">
+    <h2><a href="@Post.RelativeOrAbsoluteLink">@(System.Net.WebUtility.HtmlEncode(Post.Title))</a></h2>
+    @ChildContent
+</article>
+
+@code {
+    [Parameter]
+    public RenderFragment ChildContent { get; set; }
+}

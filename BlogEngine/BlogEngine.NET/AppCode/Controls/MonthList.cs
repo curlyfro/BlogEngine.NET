@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Builds a category list.
 // </summary>
@@ -10,20 +10,44 @@ namespace App_Code.Controls
 	using System.Collections.Generic;
 	using System.ComponentModel;
 	using System.Linq;
-	using System.Web;
-	using System.Web.Caching;
-	using System.Web.UI;
+	using System.IO;
+	using System.Text;
+	using Microsoft.Extensions.Caching.Memory;
 
 	using Resources;
 
 	using BlogEngine.Core;
+
+// Define a simplified HtmlTextWriter for compatibility
+	public class HtmlTextWriter : StringWriter
+	{
+		public HtmlTextWriter(TextWriter writer) : base() { }
+		public void AddAttribute(string name, string value) { }
+		public void RenderBeginTag(string tagName) { Write($"<{tagName}>"); }
+		public void RenderBeginTag(HtmlTextWriterTag tag) { Write($"<{tag.ToString().ToLower()}>"); }
+		public void RenderEndTag() { Write("</>");  }
+	}
+
+	// Define HtmlTextWriterTag enum for compatibility
+	public enum HtmlTextWriterTag
+	{
+		P,
+		Ul,
+		Li,
+		A
+	}
+
+	// Simple ViewState dictionary for storing control state
+	public class ViewStateDictionary : Dictionary<string, object>
+	{
+	}
 
 
 	/// <summary>
 	/// Displays a list of hyperlinks each of which points at a page
 	/// containing blog posts written within a particular month.
 	/// </summary>
-	public class MonthList : Control
+	public class MonthList
 	{
 		#region Nested Classes
 
@@ -117,13 +141,19 @@ namespace App_Code.Controls
 			Post.Saved += Handler_Post_Saved;
 		}
 
-		/// <summary>
-		/// Initializes a new instance of the <see cref="MonthList" /> class.
-		/// </summary>
-		public MonthList()
-		{
-			myCurrentYear = DateTime.Now.Year;
-		}
+	/// <summary>
+	/// Initializes a new instance of the <see cref="MonthList" /> class.
+	/// </summary>
+	public MonthList()
+	{
+		myCurrentYear = DateTime.Now.Year;
+		ViewState = new ViewStateDictionary();
+	}
+
+	/// <summary>
+	/// Gets the ViewState dictionary for storing control state
+	/// </summary>
+	protected ViewStateDictionary ViewState { get; } = new ViewStateDictionary();
 
 		#endregion
 
@@ -183,14 +213,14 @@ namespace App_Code.Controls
 
 		#region Public Methods
 
-		/// <summary>
-		/// Outputs server control content to a provided <see cref="T:System.Web.UI.HtmlTextWriter"/>
-		/// object and stores tracing information about the control if tracing is enabled.
-		/// </summary>
-		/// <param name="writer">
-		/// The <see cref="T:System.Web.UI.HtmlTextWriter"/> object that receives the control content.
-		/// </param>
-		public override void RenderControl(HtmlTextWriter writer)
+	/// <summary>
+	/// Outputs server control content to a provided <see cref="T:System.Web.UI.HtmlTextWriter"/>
+	/// object and stores tracing information about the control if tracing is enabled.
+	/// </summary>
+	/// <param name="writer">
+	/// The <see cref="T:System.Web.UI.HtmlTextWriter"/> object that receives the control content.
+	/// </param>
+	public virtual void RenderControl(HtmlTextWriter writer)
 		{
 			SortedDictionary<DateTime, int> months = GetPostsPerMonth(RecentDatesAtTop);
 
@@ -265,9 +295,10 @@ namespace App_Code.Controls
 			{
 				months = new SortedDictionary<DateTime, int>(aComparer);
 
-				// let dictionary expire after 1 hour
-				Blog.CurrentInstance.Cache.Insert(
-						CacheKey, months, null, DateTime.Now.AddHours(CacheTimeoutInHours), Cache.NoSlidingExpiration);
+			// let dictionary expire after 1 hour
+			var cacheOptions = new MemoryCacheEntryOptions()
+				.SetAbsoluteExpiration(TimeSpan.FromHours(CacheTimeoutInHours));
+			Blog.CurrentInstance.Cache[CacheKey] = months;
 
 				foreach (
 					var month in Post.ApplicablePosts.Where(post => post.IsVisibleToPublic).Select(
@@ -301,7 +332,7 @@ namespace App_Code.Controls
                 siteAggregationBlog.Cache.Remove(CacheKey);
             }
 		}
-		
+
 		#region Rendering Methods
 		/// <summary>
 		/// Renders the beginning of HTML code corresponding to a specific year.

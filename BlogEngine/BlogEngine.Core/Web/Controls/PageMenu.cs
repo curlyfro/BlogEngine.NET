@@ -1,8 +1,9 @@
-﻿using System;
-using System.Web.UI.HtmlControls;
+using System;
 using System.Linq;
 using System.Web;
-using System.Web.UI;
+using System.Text;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.SystemWebAdapters;
 
 namespace BlogEngine.Core.Web.Controls
 {
@@ -48,33 +49,19 @@ namespace BlogEngine.Core.Web.Controls
         {
             get
             {
-                HtmlGenericControl ul = BindPages();
-                System.IO.StringWriter sw = new System.IO.StringWriter();
-                ul.RenderControl(new HtmlTextWriter(sw));
-                return sw.ToString();
+                return BindPages();
             }
         }
 
         #endregion
 
-        private HtmlGenericControl BindPages()
+        private string BindPages()
         {
-            // recursivly get all children of the root page
-            HtmlGenericControl ul = GetChildren(Guid.Empty);
+            // recursively get all children of the root page
+            StringBuilder html = new StringBuilder();
+            html.Append(GetChildren(Guid.Empty));
 
-            // items that will be appended to the end of menu list
-            AddMenuItem(ul, Contact, Utils.RelativeWebRoot + "contact.aspx");
-
-            if (Security.IsAuthenticated)
-            {
-                AddMenuItem(ul, Logoff, Utils.RelativeWebRoot + "Account/login.aspx?logoff");
-            }
-            else
-            {
-                AddMenuItem(ul, Logon, Utils.RelativeWebRoot + "Account/login.aspx");
-            }
-
-            return ul;
+            return html.ToString();
         }
 
         bool HasChildren(Guid pageId)
@@ -96,18 +83,22 @@ namespace BlogEngine.Core.Web.Controls
             return returnValue;
         }
 
-        HtmlGenericControl GetChildren(Guid parentId)
+        string GetChildren(Guid parentId)
         {
-            HtmlGenericControl ul = new HtmlGenericControl("ul");
+            StringBuilder html = new StringBuilder();
 
             if (!_ulIdSet)
             {
-                ul.Attributes.Add("id", "menu-topmenu");
-                ul.Attributes.Add("class", "menu");
+                html.AppendLine("<ul id=\"menu-topmenu\" class=\"menu\">");
                 _ulIdSet = true;
 
-                AddMenuItem(ul, Home, Utils.RelativeWebRoot + "default.aspx");
-                AddMenuItem(ul, Archive, Utils.RelativeWebRoot + "archive.aspx");
+                // Add Home and Archive links
+                html.AppendLine($"<li><a href=\"{Utils.RelativeWebRoot}default.aspx\" title=\"{Home}\">{Home}</a></li>");
+                html.AppendLine($"<li><a href=\"{Utils.RelativeWebRoot}archive.aspx\" title=\"{Archive}\">{Archive}</a></li>");
+            }
+            else
+            {
+                html.AppendLine("<ul>");
             }
 
             foreach (BlogEngine.Core.Page page in BlogEngine.Core.Page.Pages)
@@ -116,50 +107,45 @@ namespace BlogEngine.Core.Web.Controls
                 {
                     if (page.Parent == parentId)
                     {
-                        HtmlGenericControl li = new HtmlGenericControl("li");
                         string pageName = HttpUtility.UrlEncode(GetPageName(page.RelativeLink.ToString().ToLower()));
+                        string currentClass = pageName == _curPage ? " class=\"current\"" : "";
 
-                        HtmlAnchor anc = new HtmlAnchor();
-                        anc.HRef = page.RelativeLink.ToString();
-                        anc.InnerHtml = page.Title;
-                        anc.Title = page.Description;
-
-                        if (pageName == _curPage)
-                        {
-                            anc.Attributes.Add("class", "current");
-                        }
-
-                        li.Controls.Add(anc);
+                        html.AppendLine("<li>");
+                        html.AppendLine($"<a href=\"{page.RelativeLink}\" title=\"{page.Description}\"{currentClass}>{page.Title}</a>");
 
                         if (HasChildren(page.Id))
                         {
-                            HtmlGenericControl subUl = GetChildren(page.Id);
-                            li.Controls.Add(subUl);
+                            html.Append(GetChildren(page.Id));
                         }
-                        ul.Controls.Add(li);
+
+                        html.AppendLine("</li>");
                     }
                 }
             }
 
-            return ul;
-        }
-
-        private void AddMenuItem(HtmlGenericControl ul, string pageName, string pageUrl)
-        {
-            HtmlGenericControl li = new HtmlGenericControl("li");
-            HtmlAnchor anc = new HtmlAnchor();
-
-            anc.HRef = pageUrl;
-            anc.InnerHtml = pageName;
-            anc.Title = pageName;
-
-            if (GetPageName(pageUrl).ToLower() == _curPage.ToLower())
+            // Add Contact and Login/Logout links to the first level menu
+            if (parentId == Guid.Empty)
             {
-                anc.Attributes.Add("class", "current");
+                html.AppendLine($"<li><a href=\"{Utils.RelativeWebRoot}contact.aspx\" title=\"{Contact}\">{Contact}</a></li>");
+
+                if (Security.IsAuthenticated)
+                {
+                    html.AppendLine($"<li><a href=\"{Utils.RelativeWebRoot}Account/login.aspx?logoff\" title=\"{Logoff}\">{Logoff}</a></li>");
+                }
+                else
+                {
+                    html.AppendLine($"<li><a href=\"{Utils.RelativeWebRoot}Account/login.aspx\" title=\"{Logon}\">{Logon}</a></li>");
+                }
             }
 
-            li.Controls.Add(anc);
-            ul.Controls.Add(li);
+            html.AppendLine("</ul>");
+            return html.ToString();
+        }
+
+        private string AddMenuItem(string pageName, string pageUrl)
+        {
+            string currentClass = GetPageName(pageUrl).ToLower() == _curPage.ToLower() ? " class=\"current\"" : "";
+            return $"<li><a href=\"{pageUrl}\" title=\"{pageName}\"{currentClass}>{pageName}</a></li>";
         }
 
         static string GetPageName(string requestPath)

@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Web.Hosting;
+using Microsoft.AspNetCore.Hosting;
 
 namespace BlogEngine.Core.Providers
 {
@@ -22,7 +22,11 @@ namespace BlogEngine.Core.Providers
             //VirtualPath = VirtualPath.Trim();
             //var fileContainer = string.Concat(Blog.CurrentInstance.StorageLocation.Trim(), "files/").Trim();
             //VirtualPath = VirtualPath.ToLower().StartsWith(fileContainer.ToLower()) ? VirtualPath : string.Format("{0}{1}", fileContainer, VirtualPath);
-            return HostingEnvironment.MapPath(string.IsNullOrWhiteSpace(VirtualPath) ? "~" : VirtualPath);
+            string appPhysicalPath = System.AppContext.BaseDirectory;
+            VirtualPath = string.IsNullOrWhiteSpace(VirtualPath) ? "~" : VirtualPath;
+            if (VirtualPath.StartsWith("~"))
+                VirtualPath = VirtualPath.Replace("~", "");
+            return Path.Combine(appPhysicalPath, VirtualPath.TrimStart('/'));
         }
 
         private static string RelativeFilePath(string VirtualPath)
@@ -115,7 +119,7 @@ namespace BlogEngine.Core.Providers
         /// <returns>the directory object or null for no directory found</returns>
         public override FileSystem.Directory GetDirectory(string VirtualPath)
         {
-            
+
             return GetDirectory(VirtualPath, true);
         }
 

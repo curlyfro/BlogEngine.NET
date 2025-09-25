@@ -1,0 +1,63 @@
+@namespace BlogEngine.NET.Components.Custom.Themes.RazorHost.CommentView
+
+@using Microsoft.Extensions.Logging
+@using BlogEngine.Core
+@using BlogEngine.Core.Web.Controls
+@using System
+@using Microsoft.AspNetCore.Components
+@rendermode InteractiveServer
+@inherits CommentViewBase
+
+@code {
+    private ILogger<CommentView> _logger;
+    private bool _rendered;
+    private string _beforeSubCommentsMarkup;
+    private string _afterSubCommentsMarkup;
+
+    [Parameter]
+    public RenderFragment ChildContent { get; set; }
+
+    [Inject]
+    public ILogger<CommentView> Logger { get; set; }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _logger = Logger;
+        ParseAndInjectRazor();
+    }
+
+    public override void RenderComment()
+    {
+        base.RenderComment();
+        ParseAndInjectRazor();
+    }
+
+    private void ParseAndInjectRazor()
+    {
+        if (_rendered) { return; }
+
+        string vPath = string.Format("~/Custom/Themes/{0}/CommentView.cshtml", BlogSettings.Instance.Theme);
+        string parsedRazor = RazorHelpers.ParseRazor(vPath, this);  // 'this' is CommentViewBase.
+
+        if (!string.IsNullOrWhiteSpace(parsedRazor))
+        {
+            // Assuming the Razor CommentView.cshtml is using @Html.NestedComments().
+            int placeHolderPos = parsedRazor.IndexOf(RazorHelpers.NESTED_COMMENTS_MARKER, StringComparison.OrdinalIgnoreCase);
+            if (placeHolderPos != -1)
+            {
+                _beforeSubCommentsMarkup = parsedRazor.Substring(0, placeHolderPos);
+                _afterSubCommentsMarkup = parsedRazor.Substring(placeHolderPos + RazorHelpers.NESTED_COMMENTS_MARKER.Length);
+            }
+        }
+
+        _rendered = true;
+    }
+}
+
+@((MarkupString)_beforeSubCommentsMarkup)
+@* This is the placeholder for sub-comments *@
+<CascadingValue Value="this">
+    @ChildContent
+</CascadingValue>
+@((MarkupString)_afterSubCommentsMarkup)

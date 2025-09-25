@@ -1,0 +1,53 @@
+@namespace BlogEngine.NET.Components.Custom.Themes.RazorHost.CommentForm
+
+@using BlogEngine.Core
+@using Microsoft.Extensions.Logging
+@using Microsoft.AspNetCore.Components
+@rendermode InteractiveServer
+@inject ILogger<CommentForm> Logger
+
+@implements IComponent
+
+@code {
+    [Inject]
+    private ILogger<CommentForm> _logger { get; set; }
+
+    private RenderFragment _content;
+    
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        
+        ParseAndInjectRazor();
+    }
+
+    private void ParseAndInjectRazor()
+    {
+        try
+        {
+            string vPath = string.Format("~/Custom/Themes/{0}/CommentForm.cshtml", BlogSettings.Instance.Theme);
+            string parsedRazor = RazorHelpers.ParseRazor(vPath, this);  // 'this' is the component
+
+            if (!string.IsNullOrWhiteSpace(parsedRazor))
+            {
+                _content = builder =>
+                {
+                    builder.AddMarkupContent(0, parsedRazor);
+                };
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error parsing Razor template for CommentForm");
+        }
+    }
+}
+
+@if (_content != null)
+{
+    @_content
+}
+else
+{
+    <div>Comment form content could not be loaded.</div>
+}

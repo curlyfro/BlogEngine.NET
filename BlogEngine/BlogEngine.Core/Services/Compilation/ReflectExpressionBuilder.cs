@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------------------------------------------------------------
+// --------------------------------------------------------------------------------------------------------------------
 // <summary>
 //   Implements an expression builder that provides a strongly-typed reference to a type or member info, instead of a string.
 //   Targeted properties still receive a string as input, but the expression is validated during page compilation or execution.
@@ -8,15 +8,81 @@
 // </summary>
 // --------------------------------------------------------------------------------------------------------------------
 
+// Add compatibility namespace for missing System.Web.Compilation in .NET Core
+namespace System.Web.Compilation
+{
+using System.CodeDom;
+
+    public class HttpCompileException : Exception
+    {
+        public HttpCompileException(string message) : base(message) { }
+    }
+
+    [AttributeUsage(AttributeTargets.Class)]
+    public class ExpressionPrefixAttribute : Attribute
+    {
+        public ExpressionPrefixAttribute(string prefix)
+        {
+            Prefix = prefix;
+        }
+
+        public string Prefix { get; }
+    }
+
+    public class BoundPropertyEntry
+    {
+    }
+
+    public class ExpressionBuilderContext
+    {
+    }
+
+    public abstract class ExpressionBuilder
+    {
+        public virtual bool SupportsEvaluate => false;
+        public virtual object EvaluateExpression(object target, BoundPropertyEntry entry, object parsedData, ExpressionBuilderContext context) => null;
+        public virtual CodeExpression GetCodeExpression(BoundPropertyEntry entry, object parsedData, ExpressionBuilderContext context) => null;
+        public virtual object ParseExpression(string expression, Type propertyType, ExpressionBuilderContext context) => null;
+    }
+}
+
+// Add compatibility namespace for missing System.Web.UI in .NET Core
+namespace System.Web.UI
+{
+    public enum AspNetHostingPermissionLevel
+    {
+        Minimal,
+        Low,
+        Medium,
+        High,
+        Unrestricted
+    }
+
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
+    public sealed class AspNetHostingPermissionAttribute : System.Security.Permissions.SecurityAttribute
+    {
+        public AspNetHostingPermissionAttribute(System.Security.Permissions.SecurityAction action) : base(action)
+        {
+        }
+
+        public AspNetHostingPermissionLevel Level { get; set; }
+
+        public override System.Security.IPermission CreatePermission()
+        {
+            return null; // Since we don't have real permissions in .NET Core, return null
+        }
+    }
+}
+
 namespace BlogEngine.Core.Compilation
 {
-    using System;
-    using System.CodeDom;
-    using System.Linq;
-    using System.Security.Permissions;
-    using System.Web;
-    using System.Web.Compilation;
-    using System.Web.UI;
+using System;
+using System.CodeDom;
+using System.Linq;
+using System.Security.Permissions;
+using System.Web;
+using System.Web.Compilation;
+using System.Web.UI;
 
     /// <summary>
     /// Implements an expression builder that provides a strongly-typed reference to a type or member info, instead of a string.
@@ -105,7 +171,7 @@ namespace BlogEngine.Core.Compilation
         }
 
         /// <summary>
-        /// Parses and validates the expression data and returns a canonical type or member name, 
+        /// Parses and validates the expression data and returns a canonical type or member name,
         ///     or throws an exception if the expression is invalid.
         /// </summary>
         /// <param name="expression">

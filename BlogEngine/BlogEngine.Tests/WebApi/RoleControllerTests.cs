@@ -1,4 +1,4 @@
-﻿using BlogEngine.Core.Data.Models;
+using BlogEngine.Core.Data.Models;
 using BlogEngine.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
@@ -10,6 +10,7 @@ using System.Web.Http;
 using System.Web.Http.Controllers;
 using System.Web.Http.Hosting;
 using System.Web.Http.Routing;
+using System.Collections.Specialized;
 
 namespace BlogEngine.Tests.WebApi
 {
@@ -25,8 +26,10 @@ namespace BlogEngine.Tests.WebApi
 
             var config = new HttpConfiguration();
             var request = new HttpRequestMessage(HttpMethod.Post, "http://localhost/be/api");
-            var route = config.Routes.MapHttpRoute("DefaultApi", "api/{controller}/{id}");
-            var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "controller", "roles" } });
+            var route = new HttpRoute("api/{controller}/{id}");
+            config.Routes.Add("DefaultApi", route);
+            var routeData = new HttpRouteData(route);
+            routeData.Values.Add("controller", "roles");
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
             _ctrl.Request = request;
@@ -80,8 +83,10 @@ namespace BlogEngine.Tests.WebApi
         {
             var config = new HttpConfiguration();
             var request = new HttpRequestMessage(HttpMethod.Post, "http://localhost/be/api");
-            var route = config.Routes.MapHttpRoute("DefaultApi", "api/{controller}/{id}");
-            var routeData = new HttpRouteData(route, new HttpRouteValueDictionary { { "id", "delete" } });
+            var route = new HttpRoute("api/{controller}/{id}");
+            config.Routes.Add("DefaultApi", route);
+            var routeData = new HttpRouteData(route);
+            routeData.Values.Add("id", "delete");
 
             _ctrl.ControllerContext = new HttpControllerContext(config, routeData, request);
             _ctrl.Request = request;

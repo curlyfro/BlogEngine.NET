@@ -1,0 +1,280 @@
+@namespace BlogEngine.NET.Components.Custom.Controls.PostList
+
+@using BlogEngine.Core
+@using BlogEngine.Core.Web.Controls
+@using Microsoft.AspNetCore.Components
+@using Microsoft.Extensions.Logging
+@using System.Collections.Generic
+@rendermode InteractiveServer
+
+<div id="posts" class="posts">
+    @if (Posts != null && Posts.Count > 0)
+    {
+        @foreach (var postControl in postControls)
+        {
+            @postControl
+        }
+    }
+</div>
+
+<div id="postPaging" style="display: @(ShowPaging ? "block" : "none")">
+    <a id="hlPrev" style="float:left" href="@hlPrevHref" @onclick="@(() => NavigateToPrevious())" hidden="@(!hlPrevVisible)">
+        &lt;&lt; @Resources.labels.previousPosts
+    </a>
+    <a id="hlNext" style="float:right" href="@hlNextHref" @onclick="@(() => NavigateToNext())" hidden="@(!hlNextVisible)">
+        @Resources.labels.nextPosts &gt;&gt;
+    </a>
+</div>
+
+<div style="clear:both; display:block">
+    <PostPager @ref="pager1" Posts="@Posts" />
+</div>
+
+@code {
+    private List<IPublishable> publishables;
+    private List<RenderFragment> postControls = new List<RenderFragment>();
+    private PostPager pager1;
+    private bool ShowPaging = false;
+    private string hlPrevHref = string.Empty;
+    private string hlNextHref = string.Empty;
+    private bool hlPrevVisible = true;
+    private bool hlNextVisible = true;
+    private readonly ILogger<PostList> _logger;
+
+    [Inject]
+    private NavigationManager NavigationManager { get; set; }
+
+    public PostList()
+    {
+        this.ContentBy = ServingContentBy.AllContent;
+    }
+
+    public PostList(ILogger<PostList> logger) : this()
+    {
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Gets or sets the criteria by which the content is being served (by tag, category, author, etc).
+    /// </summary>
+    public ServingContentBy ContentBy { get; set; }
+
+    /// <summary>
+    /// Gets or sets the list of posts to display.
+    /// </summary>
+    [Parameter]
+    public List<IPublishable> Posts
+    {
+        get
+        {
+            return this.publishables;
+        }
+        set
+        {
+            this.publishables = value;
+            if (pager1 != null)
+            {
+                pager1.Posts = value;
+            }
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+
+        if (!Security.IsAuthorizedTo(Rights.ViewPublicPosts))
+        {
+            // In Blazor, we can't directly set Visible to false
+            // Instead, we'll handle visibility in the render logic
+            return;
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        base.OnParametersSet();
+        BindPosts();
+        //InitPaging();
+    }
+
+    /// <summary>
+    /// Binds the list of posts to individual postview.ascx controls
+    /// from the current theme.
+    /// </summary>
+    private void BindPosts()
+    {
+        if (this.Posts == null)
+        {
+            // no posts provided, load all posts by default
+            Posts = Post.ApplicablePosts.ConvertAll(new Converter<Post, IPublishable>(delegate (Post p) { return p as IPublishable; }));
+        }
+
+        if (this.Posts.Count == 0)
+        {
+            this.hlPrevVisible = false;
+            return;
+        }
+
+        var visiblePosts = this.Posts.FindAll(p => p.IsVisible);
+
+        var count = Math.Min(BlogSettings.Instance.PostsPerPage, visiblePosts.Count);
+        var page = this.GetPageIndex();
+        var index = page * count;
+        var stop = count;
+        if (index + count > visiblePosts.Count)
+        {
+            stop = visiblePosts.Count - index;
+        }
+
+        if (stop < 0 || stop + index > visiblePosts.Count)
+        {
+            this.hlPrevVisible = false;
+            this.hlNextVisible = false;
+            return;
+        }
+
+        var uri = new Uri(NavigationManager.Uri);
+        var queryParams = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        var theme = queryParams["theme"];
+
+        if (!string.IsNullOrEmpty(theme))
+            theme = theme.SanitizePath();
+
+        // Note: In Blazor, we can't directly load controls like in WebForms
+        // Instead, we'll need to create components dynamically or use a different approach
+        // This is a simplified version that would need to be adapted based on your actual PostView component
+
+        postControls.Clear();
+        var counter = 0;
+
+        foreach (Post post in visiblePosts.GetRange(index, stop))
+        {
+            if (counter == stop)
+            {
+                break;
+            }
+
+            // Create a render fragment for each post
+            // This is a placeholder - you'll need to implement your PostView component
+            var postId = post.Id.ToString().Replace("-", string.Empty);
+            var showExcerpt = ShowExcerpt();
+            var index_copy = counter;
+
+            postControls.Add(builder =>
+            {
+                builder.OpenComponent(0, typeof(BlogEngine.NET.Components.Custom.Controls.Defaults.PostView.PostView));
+                builder.AddAttribute(1, "ShowExcerpt", showExcerpt);
+                builder.AddAttribute(2, "Post", post);
+                builder.AddAttribute(3, "Id", postId);
+                builder.AddAttribute(4, "Location", ServingLocation.PostList);
+                builder.AddAttribute(5, "Index", index_copy);
+                builder.CloseComponent();
+            });
+
+            counter++;
+        }
+
+        if (index + stop >= visiblePosts.Count)
+        {
+            this.hlPrevVisible = false;
+        }
+    }
+
+    /// <summary>
+    /// Retrieves the current page index based on the QueryString.
+    /// </summary>
+    /// <returns>
+    /// The get page index.
+    /// </returns>
+    private int GetPageIndex()
+    {
+        var uri = new Uri(NavigationManager.Uri);
+        var queryParams = System.Web.HttpUtility.ParseQueryString(uri.Query);
+
+        int index = 0;
+        if (queryParams["page"] != null && int.TryParse(queryParams["page"], out index))
+        {
+            index--;
+        }
+
+        return index;
+    }
+
+    /// <summary>
+    /// Initializes the Next and Previous links
+    /// </summary>
+    private void InitPaging()
+    {
+        var uri = new Uri(NavigationManager.Uri);
+        var path = uri.AbsolutePath.Replace("Default.aspx", string.Empty);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+
+        if (uri.Query.Contains("?"))
+        {
+            if (uri.Query.Contains("page="))
+            {
+                // Remove the page parameter
+                var pageIndex = uri.Query.IndexOf("page=");
+                path = uri.Query.Substring(0, pageIndex);
+            }
+            else
+            {
+                path = uri.Query + "&";
+            }
+        }
+        else
+        {
+            path = path + "?";
+        }
+
+        var page = this.GetPageIndex();
+        var url = string.Format("{0}page={1}", path, "{0}");
+
+        this.hlNextHref = string.Format(url, page);
+        this.hlPrevHref = string.Format(url, page + 2);
+
+        if (page == 0)
+        {
+            this.hlNextVisible = false;
+        }
+        else
+        {
+            if (this.hlNextVisible)
+            {
+                // In Blazor, we can't directly add generic links to the page
+                // This would need to be implemented differently
+                // ((BlogBasePage)this.Page).AddGenericLink("next", "Next page", this.hlNext.HRef);
+            }
+        }
+
+        if (this.hlPrevVisible)
+        {
+            // ((BlogBasePage)this.Page).AddGenericLink("prev", "Previous page", string.Format(url, page + 2));
+        }
+    }
+
+    private void NavigateToNext()
+    {
+        NavigationManager.NavigateTo(hlNextHref);
+    }
+
+    private void NavigateToPrevious()
+    {
+        NavigationManager.NavigateTo(hlPrevHref);
+    }
+
+    /// <summary>
+    /// Whether or not to show the entire post or just the excerpt/description
+    /// in the post list
+    /// </summary>
+    /// <returns></returns>
+    private bool ShowExcerpt()
+    {
+        var url = NavigationManager.Uri.ToUpperInvariant();
+        bool tagOrCategory = url.Contains("/CATEGORY/") || url.Contains("?TAG=/");
+
+        return BlogSettings.Instance.ShowDescriptionInPostList ||
+            (BlogSettings.Instance.ShowDescriptionInPostListForPostsByTagOrCategory && tagOrCategory);
+    }
+}
