@@ -1,0 +1,202 @@
+@using BlogEngine.Core
+@using BlogEngine.Core.Web.Controls
+@using Microsoft.AspNetCore.Components
+
+@{
+    var singlePost = Location == ServingLocation.SinglePost;
+
+    var postClass = "";
+    var postAdminLinks = "";
+    if (!string.IsNullOrEmpty(AdminLinks))
+    {
+        postAdminLinks = "<div class=\"post-adminlinks\">" + AdminLinks + "</div>";
+    }
+    var postUrl = Post.RelativeOrAbsoluteLink;
+    var postTitle = System.Net.WebUtility.HtmlEncode(Post.Title);
+    var postDate = Post.DateCreated.ToString("MMM dd, yyyy");
+    var authorUrl = Utils.AbsoluteWebRoot + "author/" + Utils.RemoveIllegalCharacters(Post.Author + BlogConfig.FileExtension);
+    var authorName = Post.AuthorProfile != null
+        ? Utils.RemoveIllegalCharacters(Post.AuthorProfile.DisplayName)
+        : Utils.RemoveIllegalCharacters(Post.Author);
+
+    var postCategory = CategoryLinks(", ");
+    var postTags = "<div class=\"post-tags\">" + TagLinks(", ") + "</div>";
+
+    var postFirstImage = Post.FirstImgSrc;
+    var postImageLink = "<a class=\"post-cover\" href=\"" + postUrl + "\"><img src=\"" + Post.FirstImgSrc + "\" alt=\"" + postTitle + "\"></a>";
+
+    if (string.IsNullOrEmpty(postFirstImage))
+    {
+        postClass += " no-thumbnail";
+    }
+
+    var blogLogo = BlogLogoUrl;
+    var postImagePosition = PostThumbnailPosition;
+}
+
+@if (!singlePost)
+{
+    <article class="post-home post-home-@postImagePosition" id="post@(Index)">
+        <div class="post-home-inner">
+            @if (!string.IsNullOrEmpty(postFirstImage))
+            {
+                <a class="post-cover" href="@postUrl"><img src="@Post.FirstImgSrc" alt="@postTitle"></a>
+            }
+            <header class="post-header">
+                <div class="post-meta">
+                    <span class="post-author"><i class="fa fa-user"></i> <a href="@authorUrl">@authorName</a></span>
+                    <span class="post-date"><i class="fa fa-clock-o"></i> @postDate</span>
+                    @if (postCategory.Length > 0)
+                    {
+                        <span class="post-category"><i class="fa fa-folder-open"></i> @((MarkupString)postCategory)</span>
+                    }
+                </div>
+                <h2 class="post-title"><a class="post-link" href="@postUrl">@postTitle</a></h2>
+            </header>
+            <p class="post-description">
+                @Post.Description...
+            </p>
+            <a href="@postUrl" class="btn btn-outline-dark post-more">read more</a>
+        </div>
+    </article>
+}
+
+@if (singlePost)
+{
+    <article class="post-single @postClass" id="post@(Index)">
+        <header class="post-header">
+            <h1 class="post-title">@postTitle</h1>
+            <div class="post-meta">
+                <span class="post-author"><i class="fa fa-user"></i> <a href="@authorUrl">@authorName</a></span>
+                <span class="post-date"><i class="fa fa-clock-o"></i> @postDate</span>
+                @if (postCategory.Length > 0)
+                {
+                    <span class="post-category"><i class="fa fa-folder-open"></i> @((MarkupString)postCategory)</span>
+                }
+                <div class="dropdown post-share float-md-right">
+                    <a class="dropdown-toggle" href="#" role="button" id="dropdownMenuLink" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><i class="fa fa-share-alt"></i>@ShareLabel</a>
+                    <div class="dropdown-menu dropdown-menu-right" aria-labelledby="dropdownMenuLink">
+                        <a class="dropdown-item item-fb" href="https://www.addtoany.com/add_to/facebook?linkurl=@Post.AbsoluteLink&amp;linkname=@postTitle" target="_blank"><i class="fa fa-facebook-square"></i>Facebook</a>
+                        <a class="dropdown-item item-tw" href="https://www.addtoany.com/add_to/twitter?linkurl=@Post.AbsoluteLink&amp;linkname=@postTitle" target="_blank"><i class="fa fa-twitter-square"></i>Twitter</a>
+                        <a class="dropdown-item item-gp" href="https://www.addtoany.com/add_to/google_plus?linkurl=@Post.AbsoluteLink&amp;linkname=@postTitle" target="_blank"><i class="fa fa-google-plus-square"></i>Google +</a>
+                        <a class="dropdown-item item-ln" href="https://www.addtoany.com/add_to/linkedin?linkurl=@Post.AbsoluteLink&amp;linkname=@postTitle" target="_blank"><i class="fa fa-linkedin-square"></i>LinkedIn</a>
+                        <a class="dropdown-item item-pi" href="https://www.addtoany.com/add_to/pinterest?linkurl=@Post.AbsoluteLink&amp;linkname=@postTitle" target="_blank"><i class="fa fa-pinterest-square"></i>Pinterest</a>
+                        <a class="dropdown-item item-em" href="https://www.addtoany.com/add_to/email?linkurl=@Post.AbsoluteLink&amp;linkname=@postTitle" target="_blank"><i class="fa fa-envelope-square"></i>Email</a>
+                        <a class="dropdown-item item-em" href="https://www.addtoany.com/share?linkurl=@Post.AbsoluteLink&amp;linkname=@postTitle" target="_blank"><i class="fa fa-plus-square"></i>@ShareLabel...</a>
+                    </div>
+                </div>
+            </div>
+        </header>
+        <section class="post-body content-stlye">
+            @((MarkupString)BodyContent)
+        </section>
+        <footer class="post-footer">
+            @((MarkupString)postTags)
+            @((MarkupString)postAdminLinks)
+        </footer>
+    </article>
+
+    <script type="application/ld+json">
+    {
+      "@@context": "http://schema.org",
+      "@@type": "NewsArticle",
+      "mainEntityOfPage": {
+        "@@type": "WebPage",
+        "@@id": "@Post.AbsoluteLink"
+      },
+      "headline": "@postTitle",
+      @if (!string.IsNullOrEmpty(postFirstImage))
+      {
+          <text>"image": "@(Utils.AbsoluteWebRoot + postFirstImage.TrimStart(' ', '/'))",</text>
+      }
+      "datePublished": "@Post.DateCreated.ToString("yyyy-MM-dd")",
+      "dateModified": "@Post.DateModified.ToString("yyyy-MM-dd")",
+      "author": {
+        "@@type": "Person",
+        "name": "@authorName"
+      },
+       "publisher": {
+        "@@type": "Organization",
+        "name": "@BlogSettings.Instance.Name",
+        "logo": {
+          "@@type": "ImageObject",
+          "url": "@blogLogo"
+        }
+      },
+      "description": "@Utils.RemoveHtmlWhitespace(Post.Description)"
+    }
+    </script>
+}
+
+@code {
+    /// <summary>
+    /// The blog post to display.
+    /// </summary>
+    [Parameter] public Post Post { get; set; } = default!;
+
+    /// <summary>
+    /// The serving location (single post vs. list).
+    /// </summary>
+    [Parameter] public ServingLocation Location { get; set; }
+
+    /// <summary>
+    /// Index of the post in the list (used for element IDs).
+    /// </summary>
+    [Parameter] public int Index { get; set; }
+
+    /// <summary>
+    /// Admin links HTML fragment (edit/delete) to render for authorized users.
+    /// </summary>
+    [Parameter] public string AdminLinks { get; set; } = "";
+
+    /// <summary>
+    /// The rendered body content HTML for the post (single-post mode).
+    /// </summary>
+    [Parameter] public string BodyContent { get; set; } = "";
+
+    /// <summary>
+    /// The blog logo URL used in structured data. Corresponds to the
+    /// custom field [CUSTOMFIELD|THEME|Standard|Publisher Logo|...].
+    /// </summary>
+    // [PORT-TODO: Resolve custom field "Publisher Logo" from theme settings at runtime]
+    [Parameter] public string BlogLogoUrl { get; set; } = "http://exampleblog.com/logo.png";
+
+    /// <summary>
+    /// Post thumbnail position (e.g. "top"). Corresponds to the
+    /// custom field [CUSTOMFIELD|THEME|Standard|Post Thumbnail position|...].
+    /// </summary>
+    // [PORT-TODO: Resolve custom field "Post Thumbnail position" from theme settings at runtime]
+    [Parameter] public string PostThumbnailPosition { get; set; } = "top";
+
+    /// <summary>
+    /// Localized "share" label text.
+    /// </summary>
+    // [PORT-TODO: Replace with IStringLocalizer injection for localized labels]
+    [Parameter] public string ShareLabel { get; set; } = "share";
+
+    /// <summary>
+    /// Generates category links HTML for the post.
+    /// </summary>
+    private string CategoryLinks(string separator)
+    {
+        if (Post?.Categories == null || Post.Categories.Count == 0)
+            return "";
+
+        var links = Post.Categories.Select(c =>
+            $"<a href=\"{Utils.AbsoluteWebRoot}category/{Utils.RemoveIllegalCharacters(c.Title)}{BlogConfig.FileExtension}\">{c.Title}</a>");
+        return string.Join(separator, links);
+    }
+
+    /// <summary>
+    /// Generates tag links HTML for the post.
+    /// </summary>
+    private string TagLinks(string separator)
+    {
+        if (Post?.Tags == null || Post.Tags.Count == 0)
+            return "";
+
+        var links = Post.Tags.Select(t =>
+            $"<a href=\"{Utils.AbsoluteWebRoot}?tag=/{Utils.RemoveIllegalCharacters(t)}{BlogConfig.FileExtension}\">{t}</a>");
+        return string.Join(separator, links);
+    }
+}

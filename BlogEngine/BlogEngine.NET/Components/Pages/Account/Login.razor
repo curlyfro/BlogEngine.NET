@@ -1,0 +1,133 @@
+@page "/Account/login"
+@rendermode InteractiveServer
+@using BlogEngine.Core
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@using System.Security.Claims
+@inject NavigationManager Navigation
+@inject IHttpContextAccessor HttpContextAccessor
+@inject IJSRuntime JSRuntime
+
+<h1 class="account-title">@loginLabel</h1>
+<div class="account-body">
+    @if (!string.IsNullOrEmpty(statusMessage))
+    {
+        <div class="alert alert-warning">@statusMessage</div>
+    }
+    <EditForm Model="@loginModel" OnValidSubmit="HandleLogin" FormName="loginForm">
+        <div class="form-group">
+            <label>Username</label>
+            <input id="UserName" type="text" class="textEntry ltr-dir" @bind="loginModel.UserName" />
+        </div>
+        <div class="form-group">
+            <label>Password</label>
+            <input id="Password" type="password" class="passwordEntry ltr-dir" @bind="loginModel.Password" />
+        </div>
+        <div class="form-group with-icon">
+            <span class="icon-form-group">
+                <input id="RememberMe" type="checkbox" @bind="loginModel.RememberMe" /></span>
+            <label for="RememberMe" class="label-title">@rememberMeLabel</label>
+        </div>
+        <button type="submit" class="btn btn-success btn-block btn-lg">@loginLabel</button>
+        <div class="small-link">
+            @if (showResetPassword)
+            {
+                <a href="@forgotPasswordUrl" class="text-muted">@forgotPasswordLabel</a>
+            }
+        </div>
+    </EditForm>
+</div>
+
+@if (enableSelfRegistration)
+{
+    <hr />
+    <div id="LoginRegister" class="text-center account-body text-uppercase">
+        @dontHaveAccountLabel
+        <a href="@registerUrl">@createNowLabel</a>
+    </div>
+}
+
+@code {
+    private LoginModel loginModel = new();
+    private string statusMessage = string.Empty;
+    private string loginLabel = "Login";
+    private string rememberMeLabel = "Remember me";
+    private string forgotPasswordLabel = "Forgot password?";
+    private string dontHaveAccountLabel = "Don't have an account?";
+    private string createNowLabel = "Create now";
+    private string forgotPasswordUrl = string.Empty;
+    private string registerUrl = string.Empty;
+    private bool showResetPassword;
+    private bool enableSelfRegistration;
+
+    // [PORT-TODO: wire IStringLocalizer<T> for labels resource localization]
+
+    protected override async Task OnInitializedAsync()
+    {
+        var httpContext = HttpContextAccessor.HttpContext;
+        if (httpContext == null)
+            return;
+
+        var query = httpContext.Request.Query;
+
+        // Handle logoff via query string
+        if (query.ContainsKey("logoff") || httpContext.Request.QueryString.Value == "?logoff")
+        {
+            await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+
+            var referrer = httpContext.Request.Headers["Referer"].ToString();
+            if (!string.IsNullOrEmpty(referrer))
+            {
+                var referrerUri = new Uri(referrer);
+                var currentUri = new Uri(httpContext.Request.Scheme + "://" + httpContext.Request.Host + httpContext.Request.Path);
+                if (referrerUri != currentUri && referrerUri.LocalPath.IndexOf("/admin/", StringComparison.OrdinalIgnoreCase) == -1)
+                {
+                    Navigation.NavigateTo(referrer, forceLoad: true);
+                    return;
+                }
+            }
+
+            Navigation.NavigateTo(Utils.RelativeWebRoot, forceLoad: true);
+            return;
+        }
+
+        // Setup links and settings
+        forgotPasswordUrl = Utils.RelativeWebRoot + "Account/password-retrieval";
+        var returnUrl = query.ContainsKey("ReturnUrl") ? query["ReturnUrl"].ToString() : string.Empty;
+        registerUrl = Utils.RelativeWebRoot + "Account/register?ReturnUrl=" + Uri.EscapeDataString(returnUrl);
+        showResetPassword = BlogSettings.Instance.EnablePasswordReset;
+        enableSelfRegistration = BlogSettings.Instance.EnableSelfRegistration;
+    }
+
+    private async Task HandleLogin()
+    {
+        // [PORT-TODO: replace Security.AuthenticateUser with ASP.NET Core cookie authentication sign-in]
+        Security.AuthenticateUser(loginModel.UserName, loginModel.Password, loginModel.RememberMe);
+
+        if (Security.IsAuthenticated)
+        {
+            var httpContext = HttpContextAccessor.HttpContext;
+            var returnUrl = httpContext?.Request.Query["ReturnUrl"].ToString();
+            if (!string.IsNullOrEmpty(returnUrl))
+            {
+                Navigation.NavigateTo(returnUrl, forceLoad: true);
+            }
+            else
+            {
+                Navigation.NavigateTo(Utils.RelativeWebRoot, forceLoad: true);
+            }
+        }
+        else
+        {
+            statusMessage = "Login failed.";
+            // [PORT-TODO: wire IStringLocalizer for labels.loginFailed resource string]
+        }
+    }
+
+    private class LoginModel
+    {
+        public string UserName { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+        public bool RememberMe { get; set; }
+    }
+}

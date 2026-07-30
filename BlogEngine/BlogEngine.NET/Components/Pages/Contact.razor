@@ -1,0 +1,222 @@
+@page "/contact"
+@rendermode InteractiveServer
+@using BlogEngine.Core
+@using System.Net.Mail
+@using System.Text.RegularExpressions
+@using System.ComponentModel.DataAnnotations
+@inject NavigationManager Navigation
+@inject IHttpContextAccessor HttpContextAccessor
+
+<PageTitle>@Resources.labels.contact</PageTitle>
+
+<div id="contact" class="contact-page page-global">
+    @if (showForm)
+    {
+        <div id="divForm" data-id="divForm">
+            <h2 class="contact-page-title page-global-title">@Resources.labels.contact</h2>
+            <div class="contact-page-message">@((MarkupString)BlogSettings.Instance.ContactFormMessage)</div>
+            <EditForm Model="@formModel" OnValidSubmit="HandleSend" FormName="contactForm">
+                <DataAnnotationsValidator />
+                <div class="form-group">
+                    <label for="txtName">@Resources.labels.name</label>
+                    <InputText id="txtName" class="field form-control" data-id="txtName" @bind-Value="formModel.Name" />
+                    <ValidationMessage For="@(() => formModel.Name)" class="required-field" />
+                </div>
+                <div class="form-group">
+                    <label for="txtEmail">@Resources.labels.email</label>
+                    <InputText id="txtEmail" class="field form-control" data-id="txtEmail" @bind-Value="formModel.Email" />
+                    <ValidationMessage For="@(() => formModel.Email)" class="required-field" />
+                </div>
+                <div class="form-group">
+                    <label for="txtSubject">@Resources.labels.subject</label>
+                    <InputText id="txtSubject" class="field form-control" data-id="txtSubject" @bind-Value="formModel.Subject" />
+                    <ValidationMessage For="@(() => formModel.Subject)" class="required-field" />
+                </div>
+                <div class="form-group">
+                    <label for="txtMessage">@Resources.labels.message</label>
+                    <InputTextArea id="txtMessage" class="form-control" rows="5" data-id="txtMessage" @bind-Value="formModel.Message" />
+                    <ValidationMessage For="@(() => formModel.Message)" class="required-field" />
+                </div>
+                @if (showAttachment)
+                {
+                    <div class="form-group">
+                        <label for="txtAttachment">@Resources.labels.attachFile</label>
+                        <InputFile id="txtAttachment" data-id="txtAttachment" OnChange="OnFileSelected" />
+                    </div>
+                }
+                <!-- [PORT-TODO: integrate reCAPTCHA validation — original used blog:RecaptchaControl server control] -->
+                <div class="text-right btn-wrapper">
+                    <button type="submit" id="btnSend" class="btn btn-primary" data-id="btnSend">@Resources.labels.send</button>
+                    @if (showError)
+                    {
+                        <span id="lblStatus">@((MarkupString)statusMessage)</span>
+                    }
+                </div>
+            </EditForm>
+        </div>
+    }
+    <div id="thanks">
+        @if (showThankYou)
+        {
+            <div id="divThank" data-id="divThank">
+                <div>@((MarkupString)BlogSettings.Instance.ContactThankMessage)</div>
+            </div>
+        }
+    </div>
+</div>
+
+@if (showForm)
+{
+    <script src="Scripts/contact.js"></script>
+}
+
+@code {
+    private ContactFormModel formModel = new();
+    private bool showForm = true;
+    private bool showThankYou = false;
+    private bool showError = false;
+    private bool showAttachment = false;
+    private string statusMessage = string.Empty;
+    private IBrowserFile? selectedFile;
+    private string? cookieUrl;
+    private string? cookieCountry;
+
+    private class ContactFormModel
+    {
+        [Required(ErrorMessage = "Required")]
+        public string Name { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Required")]
+        [EmailAddress(ErrorMessage = "Enter a valid email")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Required")]
+        public string Subject { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Required")]
+        public string Message { get; set; } = string.Empty;
+    }
+
+    protected override void OnInitialized()
+    {
+        var httpContext = HttpContextAccessor.HttpContext;
+        if (httpContext != null)
+        {
+            var query = httpContext.Request.Query;
+            if (query.ContainsKey("subject"))
+                formModel.Subject = query["subject"].ToString();
+            if (query.ContainsKey("name"))
+                formModel.Name = query["name"].ToString();
+            if (query.ContainsKey("email"))
+                formModel.Email = query["email"].ToString();
+
+            GetCookie(httpContext);
+        }
+
+        showAttachment = BlogSettings.Instance.EnableContactAttachments;
+    }
+
+    private void GetCookie(HttpContext httpContext)
+    {
+        if (httpContext.Request.Cookies.TryGetValue("comment_name", out var name))
+            formModel.Name = Uri.UnescapeDataString(name ?? string.Empty);
+        if (httpContext.Request.Cookies.TryGetValue("comment_email", out var email))
+            formModel.Email = email ?? string.Empty;
+        if (httpContext.Request.Cookies.TryGetValue("comment_url", out var url))
+            cookieUrl = url;
+        if (httpContext.Request.Cookies.TryGetValue("comment_country", out var country))
+            cookieCountry = country;
+    }
+
+    private void SetCookie()
+    {
+        var httpContext = HttpContextAccessor.HttpContext;
+        if (httpContext == null) return;
+
+        var options = new CookieOptions { Expires = DateTime.Now.AddMonths(24) };
+        httpContext.Response.Cookies.Append("comment_name", Uri.EscapeDataString(formModel.Name), options);
+        httpContext.Response.Cookies.Append("comment_email", formModel.Email, options);
+        httpContext.Response.Cookies.Append("comment_url", string.Empty, options);
+        httpContext.Response.Cookies.Append("comment_country", string.Empty, options);
+    }
+
+    private void OnFileSelected(InputFileChangeEventArgs e)
+    {
+        selectedFile = e.File;
+    }
+
+    private async Task HandleSend()
+    {
+        // [PORT-TODO: validate reCAPTCHA before sending if BlogSettings.Instance.EnableRecaptchaOnContactForm is true]
+        bool success = await SendEmail(formModel.Email, formModel.Name, formModel.Subject, formModel.Message);
+        showForm = !success;
+        showError = !success;
+        showThankYou = success;
+        if (success)
+        {
+            SetCookie();
+        }
+    }
+
+    private async Task<bool> SendEmail(string email, string name, string subject, string message)
+    {
+        try
+        {
+            using var mail = new MailMessage();
+            mail.From = new MailAddress(BlogSettings.Instance.Email, name);
+            mail.ReplyToList.Add(new MailAddress(email, name));
+            mail.To.Add(BlogSettings.Instance.Email);
+            mail.Subject = BlogSettings.Instance.EmailSubjectPrefix + " " + Resources.labels.email.ToLower() + " - " + subject;
+
+            mail.Body = "<div style=\"font: 11px verdana, arial\">";
+            mail.Body += System.Net.WebUtility.HtmlEncode(message).Replace("\n", "<br />") + "<br /><br />";
+            mail.Body += "<hr /><br />";
+            mail.Body += "<h3>" + Resources.labels.contactAuthorInformation + "</h3>";
+            mail.Body += "<div style=\"font-size:10px;line-height:16px\">";
+            mail.Body += "<strong>" + Resources.labels.name + ":</strong> " + System.Net.WebUtility.HtmlEncode(name) + "<br />";
+            mail.Body += "<strong>" + Resources.labels.email + ":</strong> " + System.Net.WebUtility.HtmlEncode(email) + "<br />";
+
+            if (!string.IsNullOrEmpty(cookieUrl))
+                mail.Body += string.Format("<strong>" + Resources.labels.website + ":</strong> <a href=\"{0}\">{0}</a><br />", cookieUrl);
+
+            if (!string.IsNullOrEmpty(cookieCountry))
+                mail.Body += "<strong>" + Resources.labels.countryCode + ":</strong> " + cookieCountry.ToUpperInvariant() + "<br />";
+
+            var httpContext = HttpContextAccessor.HttpContext;
+            if (httpContext != null)
+            {
+                mail.Body += "<strong>" + Resources.labels.contactIPAddress + ":</strong> " + Utils.GetClientIP() + "<br />";
+                mail.Body += "<strong>" + Resources.labels.contactUserAgent + ":</strong> " + httpContext.Request.Headers["User-Agent"].ToString();
+            }
+
+            if (selectedFile != null)
+            {
+                var stream = selectedFile.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+                var attachment = new Attachment(stream, selectedFile.Name);
+                mail.Attachments.Add(attachment);
+            }
+
+            mail.IsBodyHtml = true;
+
+            if (Utils.SendMailMessage(mail).Length > 0)
+            {
+                return false;
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            if (Security.IsAuthorizedTo(Rights.ViewDetailedErrorMessages))
+            {
+                statusMessage = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+            }
+            else
+            {
+                statusMessage = BlogSettings.Instance.ContactErrorMessage;
+            }
+
+            return false;
+        }
+    }
+}

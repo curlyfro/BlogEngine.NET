@@ -1,0 +1,33 @@
+@using BlogEngine.Core.Web.Controls
+
+<div id="relatedPosts" class="related-posts well-global">
+    <h3 class="well-global-title">@Labels.RelatedPosts</h3>
+    <ul class="list-unstyled">
+        @if (RelatedPostList != null)
+        {
+            @foreach (var item in RelatedPostList)
+            {
+                <li>
+                    <a href="@item.Link">@item.Title</a>
+                    <div><small class="text-muted">@item.Description</small></div>
+                </li>
+            }
+        }
+    </ul>
+</div>
+
+@code {
+    /// <summary>
+    /// The list of related posts to display. Supplied by the parent component/page.
+    /// </summary>
+    [Parameter] public IEnumerable<RelatedPost> RelatedPostList { get; set; } = Enumerable.Empty<RelatedPost>();
+
+    // [PORT-TODO: RelatedPostList was provided by BlogEngine.Core.Web.Controls.RelatedPostsBase in Web Forms.
+    // The parent page/component must supply this parameter with the appropriate related posts data.]
+
+    private static class Labels
+    {
+        // [PORT-TODO: Replace with IStringLocalizer for proper localization from App_GlobalResources]
+        public static string RelatedPosts => "Related Posts";
+    }
+}

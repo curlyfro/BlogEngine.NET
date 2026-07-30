@@ -1,0 +1,56 @@
+@using BlogEngine.Core
+@using Microsoft.AspNetCore.Components
+
+<div class="widget @(WidgetName.Replace(" ", string.Empty).ToLowerInvariant())" id="widget@(WidgetId)">
+    @if (!ShowTitle)
+    {
+        @((MarkupString)AdminLinks)
+    }
+    @if (ShowTitle)
+    {
+        <h4 class="widget-header">
+            @Title
+            <span class="float-right">@((MarkupString)AdminLinks)</span>
+        </h4>
+    }
+    <div class="widget-content">
+        @if (WidgetBody != null)
+        {
+            @WidgetBody
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>
+    /// The name of the widget (used for CSS class generation).
+    /// </summary>
+    [Parameter] public string WidgetName { get; set; } = "";
+
+    /// <summary>
+    /// The unique ID of the widget instance.
+    /// </summary>
+    [Parameter] public string WidgetId { get; set; } = "";
+
+    /// <summary>
+    /// The display title of the widget.
+    /// </summary>
+    [Parameter] public string Title { get; set; } = "";
+
+    /// <summary>
+    /// Whether to show the widget title header.
+    /// </summary>
+    [Parameter] public bool ShowTitle { get; set; }
+
+    /// <summary>
+    /// HTML string containing admin edit/delete/move links.
+    /// Rendered only for authorized users (caller is responsible for passing
+    /// empty string when the current user lacks ManageWidgets rights).
+    /// </summary>
+    [Parameter] public string AdminLinks { get; set; } = "";
+
+    /// <summary>
+    /// The widget body content (replaces the asp:PlaceHolder phWidgetBody).
+    /// </summary>
+    [Parameter] public RenderFragment? WidgetBody { get; set; }
+}

@@ -1,0 +1,94 @@
+@page "/Account/create-blog"
+@rendermode InteractiveServer
+@using BlogEngine.Core
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+
+<h1 class="account-title">@Resources.labels.createBlog</h1>
+<div class="account-body">
+    <div class="form-group first-child ltr-dir">
+        <label class="label-up">@BlogEngine.Core.Utils.AbsoluteWebRoot<span id="blogId" style="font-weight: bold">@blogName</span></label>
+        <input id="BlogName" type="text" class="textEntry form-control" @bind="blogName" @bind:event="oninput" />
+    </div>
+    <div class="form-group">
+        <label class="label-up" for="UserName">@Resources.labels.userName:</label>
+        <input id="UserName" type="text" class="textEntry form-control ltr-dir" @bind="userName" />
+    </div>
+    <div class="form-group">
+        <label class="label-up" for="Email">@Resources.labels.email:</label>
+        <input id="Email" type="text" class="textEntry form-control ltr-dir" @bind="email" />
+    </div>
+    <div class="form-group">
+        <label class="label-up" for="Password">@string.Format(Resources.labels.passwordMinimumCharacters, MinRequiredPasswordLength)</label>
+        <input id="Password" type="password" class="passwordEntry form-control ltr-dir" @bind="password" />
+    </div>
+    <div class="form-group">
+        <label class="label-up" for="ConfirmPassword">@Resources.labels.confirmPassword:</label>
+        <input id="ConfirmPassword" type="password" class="passwordEntry form-control ltr-dir" @bind="confirmPassword" />
+    </div>
+    <!-- [PORT-TODO: Replace blog:RecaptchaControl with a Blazor-compatible reCAPTCHA component or JS interop integration] -->
+    <button class="btn btn-success btn-block" @onclick="CreateUserButtonClick">Create</button>
+</div>
+
+@if (!string.IsNullOrEmpty(statusMessage))
+{
+    <div class="alert alert-warning">@statusMessage</div>
+}
+
+@code {
+    private string blogName = string.Empty;
+    private string userName = string.Empty;
+    private string email = string.Empty;
+    private string password = string.Empty;
+    private string confirmPassword = string.Empty;
+    private string statusMessage = string.Empty;
+
+    // [PORT-TODO: Replace with actual minimum password length from ASP.NET Core Identity configuration]
+    private int MinRequiredPasswordLength = 6;
+
+    protected override void OnInitialized()
+    {
+        if (!BlogSettings.Instance.CreateBlogOnSelfRegistration || !Blog.CurrentInstance.IsPrimary)
+        {
+            Navigation.NavigateTo("/Account/login");
+        }
+    }
+
+    private void CreateUserButtonClick()
+    {
+        string blogNameTrimmed = blogName.Trim().ToLower();
+
+        string msg = CreateNewBlog();
+
+        if (string.IsNullOrEmpty(msg))
+        {
+            Navigation.NavigateTo(Utils.ApplicationRelativeWebRoot + blogNameTrimmed);
+        }
+        else
+        {
+            statusMessage = msg;
+        }
+    }
+
+    private string CreateNewBlog()
+    {
+        string message = string.Empty;
+
+        if (!BlogGenerator.ValidateProperties(blogName, userName, email, out message))
+        {
+            if (string.IsNullOrWhiteSpace(message)) { message = "Validation for new blog failed."; }
+            return message;
+        }
+
+        // [PORT-TODO: Integrate reCAPTCHA validation via JS interop or server-side verification]
+
+        Blog? blog = BlogGenerator.CreateNewBlog(blogName, userName, email, password, out message);
+
+        if (blog == null || !string.IsNullOrWhiteSpace(message))
+        {
+            return message ?? "Failed to create the new blog.";
+        }
+
+        return message;
+    }
+}

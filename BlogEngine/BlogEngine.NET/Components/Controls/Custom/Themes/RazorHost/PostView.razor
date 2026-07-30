@@ -1,0 +1,86 @@
+@using BlogEngine.Core
+@using Microsoft.AspNetCore.Components
+
+<!-- [PORT-TODO: This control dynamically loaded a themed PostView.cshtml via RazorHelpers.ParseRazor.
+     In Blazor, consider implementing theming via DynamicComponent or a themed RenderFragment.
+     For now, this component renders the post content directly using PostViewBase-equivalent properties.] -->
+
+@if (Post != null)
+{
+    <article class="post" id="post-@Post.Id">
+        <header>
+            <h2>
+                <a href="@Post.RelativeOrAbsoluteLink">@Post.Title</a>
+            </h2>
+            <div class="post-meta">
+                <span class="post-date">@Post.DateCreated.ToString("MMMM dd, yyyy")</span>
+                @if (!string.IsNullOrEmpty(Post.Author))
+                {
+                    <span class="post-author"> by @Post.Author</span>
+                }
+            </div>
+        </header>
+        <section class="post-body">
+            @((MarkupString)PostContent)
+        </section>
+        <footer class="post-footer">
+            @if (Post.Tags != null && Post.Tags.Count > 0)
+            {
+                <div class="post-tags">
+                    Tags:
+                    @foreach (var tag in Post.Tags)
+                    {
+                        <a href="/tag/@Uri.EscapeDataString(tag)">@tag</a>
+                    }
+                </div>
+            }
+            @if (Post.Categories != null && Post.Categories.Count > 0)
+            {
+                <div class="post-categories">
+                    Categories:
+                    @foreach (var cat in Post.Categories)
+                    {
+                        <a href="/category/@Uri.EscapeDataString(cat.Title)">@cat.Title</a>
+                    }
+                </div>
+            }
+        </footer>
+    </article>
+}
+
+@code {
+    /// <summary>
+    /// The blog post to display.
+    /// </summary>
+    [Parameter] public Post? Post { get; set; }
+
+    /// <summary>
+    /// Optional theme name override. If not provided, uses BlogSettings.Instance.Theme.
+    /// </summary>
+    [Parameter] public string? Theme { get; set; }
+
+    /// <summary>
+    /// Whether to render the full post content or just an excerpt.
+    /// </summary>
+    [Parameter] public bool ShowExcerpt { get; set; }
+
+    /// <summary>
+    /// Additional CSS class for the article wrapper.
+    /// </summary>
+    [Parameter] public string? CssClass { get; set; }
+
+    private string PostContent => GetPostContent();
+
+    private string GetPostContent()
+    {
+        if (Post == null)
+            return string.Empty;
+
+        if (ShowExcerpt && !string.IsNullOrEmpty(Post.Description))
+        {
+            return Post.Description;
+        }
+
+        return Post.Content ?? string.Empty;
+    }
+}

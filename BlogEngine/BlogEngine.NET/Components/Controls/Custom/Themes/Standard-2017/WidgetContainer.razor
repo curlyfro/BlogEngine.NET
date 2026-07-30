@@ -1,0 +1,82 @@
+@using BlogEngine.Core
+@using Microsoft.AspNetCore.Components
+@using App_Code.Controls
+
+@if (Widget != null && Visible)
+{
+    <div class="widget @(Widget.Name.Replace(" ", string.Empty).ToLowerInvariant())" id="widget@(Widget.WidgetId)">
+        @if (!Widget.ShowTitle)
+        {
+            @((MarkupString)AdminLinks)
+        }
+        @if (Widget.ShowTitle)
+        {
+            <h4 class="widget-header">
+                @Widget.Title
+                <span class="float-right">@((MarkupString)AdminLinks)</span>
+            </h4>
+        }
+        <div class="widget-content">
+            @if (WidgetBody != null)
+            {
+                @WidgetBody
+            }
+            else
+            {
+                @((MarkupString)Widget.Render())
+            }
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>
+    /// The widget instance this container wraps.
+    /// </summary>
+    [Parameter] public WidgetBase? Widget { get; set; }
+
+    /// <summary>
+    /// The widget body content (replaces the asp:PlaceHolder phWidgetBody).
+    /// When provided, this RenderFragment is used instead of Widget.Render().
+    /// </summary>
+    [Parameter] public RenderFragment? WidgetBody { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether this container is visible.
+    /// </summary>
+    [Parameter] public bool Visible { get; set; } = true;
+
+    /// <summary>
+    /// Gets the HTML string for administrative control links (edit, delete, move).
+    /// </summary>
+    private string AdminLinks
+    {
+        get
+        {
+            if (Security.IsAuthorizedTo(Rights.ManageWidgets))
+            {
+                if (Widget != null)
+                {
+                    var sb = new System.Text.StringBuilder();
+                    var widgetId = Widget.WidgetId;
+
+                    // [PORT-TODO: These onclick handlers reference legacy BlogEngine.widgetAdmin JS object.
+                    // Ensure the admin JS is still served via static files or migrate to Blazor interop.]
+                    sb.AppendFormat(
+                        "<a class=\"delete\" href=\"#\" onclick=\"BlogEngine.widgetAdmin.removeWidget('{0}');return false\" title=\"{1} widget\"><span class=\"widgetImg imgDelete\">&nbsp;</span></a>",
+                        widgetId, "delete");
+                    sb.AppendFormat(
+                        "<a class=\"edit\" href=\"#\" onclick=\"BlogEngine.widgetAdmin.editWidget('{0}', '{1}');return false\" title=\"{2} widget\"><span class=\"widgetImg imgEdit\">&nbsp;</span></a>",
+                        Widget.Name, widgetId, "edit");
+                    sb.AppendFormat(
+                        "<a class=\"move\" href=\"#\" onclick=\"BlogEngine.widgetAdmin.initiateMoveWidget('{0}');return false\" title=\"{1} widget\"><span class=\"widgetImg imgMove\">&nbsp;</span></a>",
+                        widgetId, "move");
+
+                    return sb.ToString();
+                }
+            }
+
+            return string.Empty;
+        }
+    }
+}

@@ -1,0 +1,157 @@
+// --------------------------------------------------------------------------------------------------------------------
+// <summary>
+//   Implements an expression builder that provides a strongly-typed reference to a type or member info, instead of a string.
+//   Targeted properties still receive a string as input, but the expression is validated during page compilation or execution.
+//   If the supplied expression cannot be resolved to a type or member info from an assembly loaded into the current domain
+//   then an exception is thrown. Note that type and member name resolution is case-sensitive.
+//   Only public types and members can be resolved.
+// </summary>
+// --------------------------------------------------------------------------------------------------------------------
+
+namespace BlogEngine.Core.Compilation
+{
+    using System;
+    using System.Linq;
+    using System.Web;
+
+    // [PORT-TODO: System.Web.Compilation.ExpressionBuilder, BoundPropertyEntry, ExpressionBuilderContext, [ExpressionPrefix], [AspNetHostingPermission], and HttpCompileException do not exist in ASP.NET Core. The Web Forms expression builder pipeline has no equivalent. This class is stubbed per customer instructions — EvaluateExpression and GetCodeExpression removed; ParseExpression and ValidateExpression logic preserved.]
+
+    /// <summary>
+    /// Implements an expression builder that provides a strongly-typed reference to a type or member info, instead of a string.
+    ///     Targeted properties still receive a string as input, but the expression is validated during page compilation or execution.
+    ///     If the supplied expression cannot be resolved to a type or member info from an assembly loaded into the current domain
+    ///     then an exception is thrown. Note that type and member name resolution is case-sensitive.
+    ///     Only public types and members can be resolved.
+    /// </summary>
+    /// <remarks>
+    /// &lt;add expressionPrefix="Reflect" type="WebApp.Compilation.ReflectExpressionBuilder, WebApp"/&gt;
+    ///     Add the above to the web.config.
+    ///     The following examples illustrate the usage of the expression in web pages:
+    ///     &lt;asp:ObjectDataSource SelectMethod="&lt;%$ Reflect: ComCard.Components.BusinessObjects.Task, Search %&gt;" ... /&gt;
+    ///     This will resolve the type ComCard.Components.BusinessObjects.Task, and validate that Search is a public member on that type.
+    ///     The member name will be returned for binding to the property.
+    ///     &lt;asp:ObjectDataSource DataObjectTypeName="&lt;%$ Reflect: ComCard.Components.BusinessObjects.LogEntry %&gt;" ... /&gt;
+    ///     This will resolve the type ComCard.Components.BusinessObjects.LogEntry. The type name will be returned for binding.
+    /// </remarks>
+    public class ReflectExpressionBuilder
+    {
+        #region Properties
+
+        /// <summary>
+        ///     Gets a flag that indicates whether the expression builder supports no-compile evaluation.
+        ///     Returns true, as the target type can be validated at runtime as well.
+        /// </summary>
+        public virtual bool SupportsEvaluate
+        {
+            get
+            {
+                return true;
+            }
+        }
+
+        #endregion
+
+        #region Public Methods
+
+        // [PORT-TODO: EvaluateExpression and GetCodeExpression relied on BoundPropertyEntry and ExpressionBuilderContext from System.Web.Compilation which do not exist in ASP.NET Core.]
+
+        /// <summary>
+        /// Parses and validates the expression data and returns a canonical type or member name, 
+        ///     or throws an exception if the expression is invalid.
+        /// </summary>
+        /// <param name="expression">
+        /// The raw expression to parse.
+        /// </param>
+        /// <returns>
+        /// A string representing the target type or member name for binding.
+        /// </returns>
+        public object ParseExpression(string expression)
+        {
+            var parsed = false;
+            string typeName = null;
+            string memberName = null;
+
+            if (!String.IsNullOrEmpty(expression))
+            {
+                var parts = expression.Split(',');
+                if (parts.Length > 0 && parts.Length < 3)
+                {
+                    switch (parts.Length)
+                    {
+                        case 1:
+                            typeName = parts[0].Trim();
+                            break;
+                        case 2:
+                            typeName = parts[0].Trim();
+                            memberName = parts[1].Trim();
+                            break;
+                    }
+
+                    parsed = true;
+                }
+            }
+
+            if (!parsed)
+            {
+                throw new HttpException($"Invalid Reflect expression - '{expression}'.");
+            }
+
+            // now validate the expression fields
+            return ValidateExpression(typeName, memberName);
+        }
+
+        #endregion
+
+        #region Methods
+
+        /// <summary>
+        /// Validates that the specified type and member name can be resolved in the current context.
+        ///     Member name resolution is optional.
+        /// </summary>
+        /// <param name="typeName">
+        /// The full name of the type.
+        /// </param>
+        /// <param name="memberName">
+        /// The member name to resolve, or null to ignore.
+        /// </param>
+        /// <returns>
+        /// The type / member name as a string for binding to the target property.
+        /// </returns>
+        private static string ValidateExpression(string typeName, string memberName)
+        {
+            // resolve type name first
+            Type resolvedType = null;
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                resolvedType = assembly.GetType(typeName, false, false);
+                if (resolvedType != null)
+                {
+                    break;
+                }
+            }
+
+            // if type was not resolved then raise error
+            if (resolvedType == null)
+            {
+                var message = $"Reflect Expression: Type '{typeName}' could not be resolved in the current context.";
+                throw new HttpException(message);
+            }
+
+            // resolve the member name if provided - don't care about multiple matches
+            var bindingValue = typeName;
+            if (!String.IsNullOrEmpty(memberName))
+            {
+                bindingValue = memberName;
+                if (!resolvedType.GetMember(memberName).Any())
+                {
+                    var message = $"Reflect Expression: Member '{memberName}' for type '{typeName}' does not exist.";
+                    throw new HttpException(message);
+                }
+            }
+
+            return bindingValue;
+        }
+
+        #endregion
+    }
+}

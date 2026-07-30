@@ -1,0 +1,194 @@
+@page "/page"
+@rendermode InteractiveServer
+@using BlogEngine.Core
+@using BlogEngine.Core.Web.Controls
+@inject NavigationManager Navigation
+@inject IHttpContextAccessor HttpContextAccessor
+@inject IJSRuntime JSRuntime
+
+<div id="page" class="page-global">
+    <h2 class="page-global-title">@pageTitle</h2>
+    <div>@((MarkupString)pageBody)</div>
+    @((MarkupString)AdminLinks)
+
+    @if (BlogSettings.Instance.CommentProvider == BlogSettings.CommentsBy.Disqus && BlogSettings.Instance.DisqusAddCommentsToPages)
+    {
+        <div id="disqus_box">
+            <div id="disqus_thread"></div>
+            <!-- [PORT-TODO: Disqus script injection should use JSInterop or a dedicated Blazor component for client-side scripts] -->
+            <noscript>Please enable JavaScript to view the <a href="http://disqus.com/?ref_noscript=@(BlogSettings.Instance.DisqusWebsiteName)">comments powered by Disqus.</a></noscript>
+            <a href="http://disqus.com" class="dsq-brlink">blog comments powered by <span class="logo-disqus">Disqus</span></a>
+        </div>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "id")]
+    public string? PageId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "deletepage")]
+    public string? DeletePageId { get; set; }
+
+    private string pageTitle = string.Empty;
+    private string pageBody = string.Empty;
+    private BlogEngine.Core.Page? _page;
+    private bool _pageLoaded;
+
+    private BlogEngine.Core.Page? CurrentPage
+    {
+        get
+        {
+            if (!_pageLoaded)
+            {
+                _pageLoaded = true;
+                var id = GetPageId();
+                if (id != Guid.Empty)
+                {
+                    _page = BlogEngine.Core.Page.GetPage(id);
+                }
+            }
+            return _page;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        // Handle delete request
+        if (!string.IsNullOrEmpty(DeletePageId) && DeletePageId.Length == 36)
+        {
+            if (Guid.TryParse(DeletePageId, out var deleteId))
+            {
+                DeletePage(deleteId);
+                return;
+            }
+        }
+
+        var id = GetPageId();
+        if (id != Guid.Empty)
+        {
+            ServePage(id);
+        }
+        else
+        {
+            Navigation.NavigateTo(Utils.RelativeWebRoot, forceLoad: true);
+        }
+    }
+
+    private Guid GetPageId()
+    {
+        if (!string.IsNullOrEmpty(PageId) && Guid.TryParse(PageId, out var result))
+        {
+            return result;
+        }
+        return Guid.Empty;
+    }
+
+    private void ServePage(Guid id)
+    {
+        var pg = CurrentPage;
+
+        if (pg == null || !pg.IsVisible)
+        {
+            Navigation.NavigateTo($"{Utils.RelativeWebRoot}error404", forceLoad: true);
+            return;
+        }
+
+        pageTitle = System.Net.WebUtility.HtmlEncode(pg.Title);
+
+        var arg = new ServingEventArgs(pg.Content, ServingLocation.SinglePage);
+        BlogEngine.Core.Page.OnServing(pg, arg);
+
+        if (arg.Cancel)
+        {
+            Navigation.NavigateTo("error404", forceLoad: true);
+            return;
+        }
+
+        if (arg.Body.Contains("[usercontrol", StringComparison.OrdinalIgnoreCase))
+        {
+            // [PORT-TODO: InjectUserControls had server-side dynamic control loading — needs Blazor DynamicComponent or custom approach]
+            pageBody = arg.Body;
+        }
+        else
+        {
+            pageBody = arg.Body;
+        }
+    }
+
+    private void DeletePage(Guid id)
+    {
+        var pg = BlogEngine.Core.Page.GetPage(id);
+        if (pg == null)
+        {
+            return;
+        }
+        if (!pg.CanUserDelete)
+        {
+            Navigation.NavigateTo(Utils.RelativeWebRoot, forceLoad: true);
+            return;
+        }
+        if (pg.HasChildPages)
+        {
+            return;
+        }
+        pg.Delete();
+        pg.Save();
+        Navigation.NavigateTo(Utils.RelativeWebRoot, forceLoad: true);
+    }
+
+    private string AdminLinks
+    {
+        get
+        {
+            if (!Security.IsAuthenticated)
+            {
+                return string.Empty;
+            }
+
+            var pg = CurrentPage;
+            if (pg == null)
+            {
+                return string.Empty;
+            }
+
+            var sb = new System.Text.StringBuilder();
+
+            if (pg.CanUserEdit)
+            {
+                if (sb.Length > 0) { sb.Append(" | "); }
+                sb.AppendFormat(
+                    "<a href=\"{0}admin/app/editor/editpage.cshtml?id={1}\">{2}</a>",
+                    Utils.RelativeWebRoot,
+                    pg.Id,
+                    "edit");
+            }
+
+            if (pg.CanUserDelete && !pg.HasChildPages)
+            {
+                if (sb.Length > 0) { sb.Append(" | "); }
+                sb.AppendFormat(
+                    "<a href=\"javascript:void(0);\" onclick=\"if (confirm('Are you sure you want to delete this page?')) location.href='?deletepage={0}'\">{1}</a>",
+                    pg.Id,
+                    "delete");
+            }
+
+            if (sb.Length > 0)
+            {
+                sb.Insert(0, "<div id=\"admin\">");
+                sb.Append("</div>");
+            }
+
+            return sb.ToString();
+        }
+    }
+
+    private string PermaLink
+    {
+        get
+        {
+            var pg = CurrentPage;
+            if (pg == null) return string.Empty;
+            return $"{Utils.AbsoluteWebRoot}page?id={pg.Id}";
+        }
+    }
+}

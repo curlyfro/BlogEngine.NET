@@ -1,0 +1,105 @@
+@inherits LayoutComponentBase
+@using BlogEngine.Core
+@inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
+@using Microsoft.Extensions.Configuration
+@inject IConfiguration Configuration
+
+<!-- [PORT-TODO: secondary placeholder HeadContent — pages that need custom head content
+     (title, stylesheets, scripts) should wrap their head content in <HeadContent>...</HeadContent>] -->
+
+<!-- [PORT-TODO: The original master page included theme-specific CSS (bootstrap, font-awesome, styles.min.css)
+     and syntax highlighter scripts in <head>. These should be referenced in App.razor or via <HeadContent>
+     in consuming pages. Static assets should be served from wwwroot/custom/themes/Standard-2017/src/] -->
+
+<!-- [PORT-TODO: The inline <style> block used BlogEngine CUSTOMFIELD tokens for gradient background colors.
+     Implement a theme configuration service to provide these values dynamically, or move to a static CSS file.
+     Original: background: linear-gradient(to left, [background color right], [background color left]);] -->
+
+<div class="container">
+    <div class="blog-wrapper">
+        <aside class="blog-sidebar">
+            <header class="blog-header">
+                <div class="blog-info">
+                    <a class="blog-logo" href="@NavigationManager.BaseUri" tabindex="-1">
+                        <!-- [PORT-TODO: Logo path used CUSTOMFIELD token: Custom/Themes/Standard-2017/src/img/logo.png
+                             Replace with a configured theme setting or static path] -->
+                        <img src="@($"{NavigationManager.BaseUri}custom/themes/Standard-2017/src/img/logo.png")" alt="@BlogSettings.Instance.Name" />
+                        @BlogSettings.Instance.Name
+                    </a>
+                    <div class="blog-author">
+                        <!-- [PORT-TODO: CUSTOMFIELD 'About Author' content — implement theme configuration service] -->
+                    </div>
+                    <ul class="social-network">
+                        <!-- [PORT-TODO: Social network links used CUSTOMFIELD tokens (Facebook, Twitter, Google Plus,
+                             LinkedIn, Instagram, Youtube, Github, Pinterest). Implement a theme configuration
+                             service to provide these URLs dynamically.] -->
+                        <li><a href="#" rel="external nofollow"><i class="fa fa-facebook"></i></a></li>
+                        <li><a href="#" rel="external nofollow"><i class="fa fa-twitter"></i></a></li>
+                        <li><a href="#" rel="external nofollow"><i class="fa fa-google-plus"></i></a></li>
+                        <li><a href="#" rel="external nofollow"><i class="fa fa-linkedin"></i></a></li>
+                        <li><a href="#" rel="external nofollow"><i class="fa fa-instagram"></i></a></li>
+                        <li><a href="#" rel="external nofollow"><i class="fa fa-youtube"></i></a></li>
+                        <li><a href="#" rel="external nofollow"><i class="fa fa-git"></i></a></li>
+                        <li><a href="#" rel="external nofollow"><i class="fa fa-pinterest"></i></a></li>
+                    </ul>
+                </div>
+                <nav class="blog-nav">
+                    <ul>
+                        <li><a href="@NavigationManager.BaseUri" class="item-home" title="Home"><i class="fa fa-home"></i></a></li>
+                        <li><a href="@($"{NavigationManager.BaseUri}archive")" class="item-archive" title="Archive"><i class="fa fa-align-left"></i></a></li>
+                        <li><a href="@($"{NavigationManager.BaseUri}contact")" class="item-contact" title="Contact"><i class="fa fa-envelope"></i></a></li>
+                        <li>
+                            <a href="@loginHref" class="item-login" title="">
+                                <span>@loginText</span>
+                            </a>
+                        </li>
+                    </ul>
+                </nav>
+            </header>
+            <!-- [PORT-TODO: blog:WidgetZone (ZoneName="be_WIDGET_ZONE") has no direct Blazor equivalent.
+                 Implement a WidgetZone Blazor component that renders configured widgets for the zone.] -->
+            <footer class="blog-footer">
+                <p>
+                    Copyright &copy; @DateTime.Now.Year
+                </p>
+                <p>
+                    Powered by <a href="https://blogengine.io/" target="_blank" title="BlogEngine.NET @BlogSettings.Instance.Version()">BlogEngine.NET</a>
+                </p>
+                <p>
+                    Designed by <a href="http://francis.bio/" rel="nofollow" target="_blank">Francis Bio</a>
+                </p>
+            </footer>
+        </aside>
+        <div class="blog-content">
+            @Body
+        </div>
+    </div>
+</div>
+
+@code {
+    [Inject]
+    private NavigationManager NavigationManager { get; set; } = default!;
+
+    private string loginText = "Login";
+    private string loginHref = "#";
+
+    protected override void OnInitialized()
+    {
+        var httpContext = HttpContextAccessor.HttpContext;
+        var isAuthenticated = httpContext?.User?.Identity?.IsAuthenticated ?? false;
+
+        if (isAuthenticated)
+        {
+            loginText = "Admin"; // [PORT-TODO: Use IStringLocalizer for Resources.labels.admin]
+            loginHref = $"{NavigationManager.BaseUri}admin/";
+        }
+        else
+        {
+            loginText = "Login"; // [PORT-TODO: Use IStringLocalizer for Resources.labels.login]
+            loginHref = $"{NavigationManager.BaseUri}Account/login?ReturnURL={NavigationManager.BaseUri}admin/";
+        }
+
+        // [PORT-TODO: Original master page had Persian culture fix (LCID 1065 → PersianCulture).
+        //  This should be handled in middleware or a culture provider, not in the layout component.]
+    }
+}

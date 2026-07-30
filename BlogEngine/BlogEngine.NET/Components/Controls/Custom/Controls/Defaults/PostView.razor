@@ -1,0 +1,24 @@
+@using BlogEngine.Core
+@using Microsoft.AspNetCore.Components.Web
+
+<article class="post" id="post@(Index)">
+    <h2><a href="@Post?.RelativeOrAbsoluteLink">@System.Net.WebUtility.HtmlEncode(Post?.Title ?? "")</a></h2>
+    @BodyContent
+</article>
+
+@code {
+    /// <summary>
+    /// The index of the post in the list (used for element ID).
+    /// </summary>
+    [Parameter] public int Index { get; set; }
+
+    /// <summary>
+    /// The post object to display.
+    /// </summary>
+    [Parameter] public Post? Post { get; set; }
+
+    /// <summary>
+    /// Child content rendered in place of the old asp:PlaceHolder BodyContent.
+    /// </summary>
+    [Parameter] public RenderFragment? BodyContent { get; set; }
+}

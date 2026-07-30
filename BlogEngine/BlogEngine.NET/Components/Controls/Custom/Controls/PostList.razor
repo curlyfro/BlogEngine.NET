@@ -1,0 +1,169 @@
+@using BlogEngine.Core
+@using BlogEngine.Core.Web.Controls
+@inject NavigationManager NavigationManager
+
+@if (_isAuthorized)
+{
+    <div class="posts">
+        @foreach (var post in _visiblePagePosts)
+        {
+            <PostView Post="post"
+                      ShowExcerpt="_showExcerpt"
+                      Location="ServingLocation.PostList"
+                      Index="_visiblePagePosts.IndexOf(post)" />
+        }
+    </div>
+
+    <div id="postPaging">
+        @if (_showPrev)
+        {
+            <a href="@_prevUrl" style="float:left">&lt;&lt; <!-- [PORT-TODO: Use IStringLocalizer for labels.previousPosts] -->Previous Posts</a>
+        }
+        @if (_showNext)
+        {
+            <a href="@_nextUrl" style="float:right"><!-- [PORT-TODO: Use IStringLocalizer for labels.nextPosts] -->Next Posts &gt;&gt;</a>
+        }
+    </div>
+
+    <div style="clear:both; display:block">
+        <!-- [PORT-TODO: Replace PostPager server control with a Blazor PostPager component when ported] -->
+    </div>
+}
+
+@code {
+    /// <summary>
+    /// Gets or sets the criteria by which the content is being served (by tag, category, author, etc).
+    /// </summary>
+    [Parameter] public ServingContentBy ContentBy { get; set; } = ServingContentBy.AllContent;
+
+    /// <summary>
+    /// Gets or sets the list of posts to display.
+    /// </summary>
+    [Parameter] public List<IPublishable>? Posts { get; set; }
+
+    private bool _isAuthorized = true;
+    private List<Post> _visiblePagePosts = new();
+    private bool _showPrev;
+    private bool _showNext;
+    private string _prevUrl = "#";
+    private string _nextUrl = "#";
+    private bool _showExcerpt;
+
+    protected override void OnInitialized()
+    {
+        if (!Security.IsAuthorizedTo(Rights.ViewPublicPosts))
+        {
+            _isAuthorized = false;
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (!_isAuthorized)
+        {
+            return;
+        }
+
+        BindPosts();
+    }
+
+    /// <summary>
+    /// Binds the list of posts with paging logic.
+    /// </summary>
+    private void BindPosts()
+    {
+        var publishables = Posts;
+        if (publishables == null)
+        {
+            // No posts provided, load all posts by default
+            publishables = Post.ApplicablePosts.ConvertAll(p => (IPublishable)p);
+        }
+
+        if (publishables.Count == 0)
+        {
+            _showPrev = false;
+            _showNext = false;
+            return;
+        }
+
+        var visiblePosts = publishables.FindAll(p => p.IsVisible);
+
+        var count = Math.Min(BlogSettings.Instance.PostsPerPage, visiblePosts.Count);
+        var page = GetPageIndex();
+        var index = page * count;
+        var stop = count;
+
+        if (index + count > visiblePosts.Count)
+        {
+            stop = visiblePosts.Count - index;
+        }
+
+        if (stop < 0 || stop + index > visiblePosts.Count)
+        {
+            _showPrev = false;
+            _showNext = false;
+            return;
+        }
+
+        _visiblePagePosts = visiblePosts.GetRange(index, stop).Cast<Post>().ToList();
+        _showExcerpt = ShowExcerpt();
+
+        // Paging visibility
+        _showPrev = (index + stop < visiblePosts.Count);
+        _showNext = (page > 0);
+
+        InitPaging(page);
+    }
+
+    /// <summary>
+    /// Retrieves the current page index based on the query string.
+    /// </summary>
+    private int GetPageIndex()
+    {
+        var uri = new Uri(NavigationManager.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        if (int.TryParse(query["page"], out var index))
+        {
+            index--;
+        }
+        else
+        {
+            index = 0;
+        }
+
+        return index;
+    }
+
+    /// <summary>
+    /// Initializes the Next and Previous URLs.
+    /// </summary>
+    private void InitPaging(int page)
+    {
+        var uri = new Uri(NavigationManager.Uri);
+        var path = uri.PathAndQuery.Replace("Default.aspx", string.Empty);
+
+        path = path.Contains("?")
+                   ? (path.Contains("page=")
+                          ? path.Substring(0, path.IndexOf("page="))
+                          : $"{path}&")
+                   : $"{path}?";
+
+        var url = $"{path}page={{0}}";
+
+        _nextUrl = string.Format(url, page);
+        _prevUrl = string.Format(url, page + 2);
+    }
+
+    /// <summary>
+    /// Whether or not to show the entire post or just the excerpt/description.
+    /// </summary>
+    private bool ShowExcerpt()
+    {
+        var uri = new Uri(NavigationManager.Uri);
+        var url = uri.AbsolutePath.ToUpperInvariant();
+        var tagOrCategory = url.Contains("/CATEGORY/") || url.Contains("?TAG=/");
+
+        return BlogSettings.Instance.ShowDescriptionInPostList ||
+            (BlogSettings.Instance.ShowDescriptionInPostListForPostsByTagOrCategory && tagOrCategory);
+    }
+}

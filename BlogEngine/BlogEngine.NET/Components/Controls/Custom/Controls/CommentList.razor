@@ -1,0 +1,305 @@
+@using BlogEngine.Core
+@using System.Globalization
+@using System.Text
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+
+<div class="well-global">
+    @if (CommentCounter > 0)
+    {
+        <h3 id="comment" class="well-global-title">
+            <!-- [PORT-TODO: Replace with IStringLocalizer for labels.comments] -->
+            Comments (@CommentCounter)
+            <a id="commenttoggle" style="float: right; width: 20px; height: 20px; border: 1px solid #ccc; text-decoration: none; text-align: center"
+               href="javascript:void(0)" @onclick="ToggleCommentList" @onclick:preventDefault>-</a>
+        </h3>
+    }
+
+    <div id="commentlist" style="@(_commentListVisible ? "display: block" : "display: none")">
+        @if (Post != null)
+        {
+            @foreach (var comment in GetVisibleComments())
+            {
+                <CommentView Comment="@comment" Post="@Post" />
+            }
+        }
+    </div>
+</div>
+
+@if (_pingbacks.Any())
+{
+    <div>
+        <h3 id="trackbackheader">
+            Pingbacks and trackbacks (@_pingbacks.Count)
+            <a id="trackbacktoggle" style="float:right;width:20px;height:20px;border:1px solid #ccc;text-decoration:none;text-align:center"
+               href="javascript:void(0)" @onclick="ToggleTrackbacks" @onclick:preventDefault>+</a>
+        </h3>
+        <div id="trackbacks" style="@(_trackbacksVisible ? "display: block" : "display: none")">
+            @foreach (var pingback in _pingbacks)
+            {
+                <CommentView Comment="@pingback" Post="@Post" />
+            }
+        </div>
+    </div>
+}
+
+@if (DisplayCommentForm)
+{
+    <div id="comment-form">
+        <img src="@(Utils.RelativeWebRoot)Content/images/blog/ajax-loader.gif" width="24" height="24" alt="Saving the comment" style="display: none" id="ajaxLoader" />
+        <span id="status"></span>
+
+        <CommentForm Post="@Post" OnCommentSubmitted="HandleCommentSubmitted" />
+
+        @if (NestingSupported)
+        {
+            <input type="hidden" @bind="_replyToCommentId" />
+            <p id="cancelReply" style="@(_replyToCommentId != Guid.Empty ? "display: block" : "display: none")">
+                <!-- [PORT-TODO: Replace with IStringLocalizer for labels.cancelReply] -->
+                <a href="javascript:void(0)" @onclick="CancelReply">Cancel reply</a>
+            </p>
+        }
+
+        <!-- [PORT-TODO: Integrate captcha components (SimpleCaptcha / Recaptcha) as Blazor components] -->
+    </div>
+}
+else
+{
+    <span class="lbl-CommentsDisabled">
+        <!-- [PORT-TODO: Replace with IStringLocalizer for labels.commentsAreClosed] -->
+        Comments are closed
+    </span>
+}
+
+@code {
+    /// <summary>
+    /// The post from which comments are rendered.
+    /// </summary>
+    [Parameter]
+    public Post? Post { get; set; }
+
+    /// <summary>
+    /// Whether the current user is authenticated.
+    /// </summary>
+    [Parameter]
+    public bool IsAuthenticated { get; set; }
+
+    /// <summary>
+    /// Whether the current user can moderate comments.
+    /// </summary>
+    [Parameter]
+    public bool CanModerateComments { get; set; }
+
+    /// <summary>
+    /// Whether the current user can view unmoderated comments.
+    /// </summary>
+    [Parameter]
+    public bool CanViewUnmoderatedComments { get; set; }
+
+    private int CommentCounter { get; set; }
+    private bool _commentListVisible = true;
+    private bool _trackbacksVisible = false;
+    private Guid _replyToCommentId = Guid.Empty;
+    private List<Comment> _pingbacks = new();
+
+    private bool NestingSupported => BlogSettings.Instance.IsCommentNestingEnabled;
+
+    private bool DisplayCommentForm
+    {
+        get
+        {
+            if (BlogSettings.Instance.IsCommentsEnabled && IsAuthenticated)
+            {
+                if (Post != null && (!Post.HasCommentsEnabled ||
+                    (BlogSettings.Instance.DaysCommentsAreEnabled > 0 &&
+                     Post.DateCreated.AddDays(BlogSettings.Instance.DaysCommentsAreEnabled) < DateTime.Now.Date)))
+                {
+                    return false;
+                }
+                return true;
+            }
+            return false;
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Post == null) return;
+
+        CommentCounter = 0;
+        _pingbacks = new List<Comment>();
+
+        // Count approved non-pingback/trackback comments
+        foreach (var comment in Post.Comments)
+        {
+            if (comment.Email == "pingback" || comment.Email == "trackback")
+            {
+                _pingbacks.Add(comment);
+                continue;
+            }
+
+            if (comment.IsApproved)
+            {
+                CommentCounter++;
+            }
+        }
+    }
+
+    private IEnumerable<Comment> GetVisibleComments()
+    {
+        if (Post == null) return Enumerable.Empty<Comment>();
+
+        bool canViewUnpublished = CanViewUnmoderatedComments || CanModerateComments;
+
+        if (NestingSupported)
+        {
+            return GetNestedComments(Post.NestedComments, canViewUnpublished);
+        }
+
+        var visibleComments = new List<Comment>();
+
+        // Approved comments
+        foreach (var comment in Post.Comments.Where(c => c.Email != "pingback" && c.Email != "trackback"))
+        {
+            if (comment.IsApproved)
+            {
+                visibleComments.Add(comment);
+            }
+            else if (!BlogSettings.Instance.EnableCommentsModeration)
+            {
+                visibleComments.Add(comment);
+            }
+        }
+
+        // Unapproved comments for moderators
+        if (canViewUnpublished)
+        {
+            foreach (var comment in Post.Comments.Where(c =>
+                c.Email != "pingback" && c.Email != "trackback" && !c.IsApproved))
+            {
+                if (!visibleComments.Contains(comment))
+                {
+                    visibleComments.Add(comment);
+                }
+            }
+        }
+
+        return visibleComments;
+    }
+
+    private IEnumerable<Comment> GetNestedComments(IEnumerable<Comment> nestedComments, bool canViewUnpublished)
+    {
+        var result = new List<Comment>();
+        bool enableCommentModeration = BlogSettings.Instance.EnableCommentsModeration;
+
+        foreach (var comment in nestedComments)
+        {
+            if ((!comment.IsApproved && enableCommentModeration) &&
+                (comment.IsApproved || !canViewUnpublished))
+            {
+                continue;
+            }
+
+            if (comment.IsSpam && !canViewUnpublished)
+            {
+                continue;
+            }
+
+            if (comment.Email == "pingback" || comment.Email == "trackback")
+            {
+                continue;
+            }
+
+            result.Add(comment);
+        }
+
+        return result;
+    }
+
+    private void ToggleCommentList()
+    {
+        _commentListVisible = !_commentListVisible;
+    }
+
+    private void ToggleTrackbacks()
+    {
+        _trackbacksVisible = !_trackbacksVisible;
+    }
+
+    private void CancelReply()
+    {
+        _replyToCommentId = Guid.Empty;
+    }
+
+    private async Task HandleCommentSubmitted(Comment comment)
+    {
+        if (Post == null) return;
+
+        comment.Parent = Post;
+        comment.ParentId = _replyToCommentId;
+
+        if (!comment.IsApproved && BlogSettings.Instance.EnableCommentsModeration)
+        {
+            // Comment awaiting moderation
+        }
+
+        Post.AddComment(comment);
+        _replyToCommentId = Guid.Empty;
+
+        // Re-count comments
+        CommentCounter = Post.Comments.Count(c =>
+            c.Email != "pingback" && c.Email != "trackback" && c.IsApproved);
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>
+    /// Generates admin links for comment moderation.
+    /// </summary>
+    public string AdminLink(Comment comment)
+    {
+        if (!IsAuthenticated) return string.Empty;
+
+        var sb = new StringBuilder();
+        sb.AppendFormat(" | <a href=\"mailto:{0}\">{0}</a>", comment.Email);
+
+        if (CanModerateComments)
+        {
+            // [PORT-TODO: Replace with IStringLocalizer for labels.areYouSureDeleteComment and labels.delete]
+            sb.AppendFormat(
+                " | <a href=\"?deletecomment={0}\" onclick=\"return confirm('Are you sure you want to delete this comment?')\">Delete</a>",
+                comment.Id);
+        }
+
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Resolves the region based on the browser language.
+    /// </summary>
+    public static RegionInfo ResolveRegion(string? userLanguage)
+    {
+        if (string.IsNullOrEmpty(userLanguage))
+        {
+            return new RegionInfo(CultureInfo.CurrentCulture.LCID);
+        }
+
+        try
+        {
+            var language = userLanguage.ToLowerInvariant().Trim();
+            var culture = CultureInfo.CreateSpecificCulture(language);
+            return new RegionInfo(culture.LCID);
+        }
+        catch (ArgumentException)
+        {
+            try
+            {
+                return new RegionInfo(CultureInfo.CurrentCulture.LCID);
+            }
+            catch (ArgumentException)
+            {
+                return new RegionInfo(1033);
+            }
+        }
+    }
+}

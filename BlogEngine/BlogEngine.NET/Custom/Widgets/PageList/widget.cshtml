@@ -1,0 +1,17 @@
+@using BlogEngine.Core
+<div class="Widget widget pagelist">
+    <h4 class="WidgetHeader widget-header">Pages</h4>
+    <div class="WidgetContent widget-content">
+        <ul>
+            @foreach (var pageItem in BlogEngine.Core.Page.Pages.OrderBy(p => p.SortOrder).Where(p => p.ShowInList && p.IsVisibleToPublic))
+            {
+                var href = pageItem.RelativeLink;
+                if (BlogSettings.Instance.RemoveExtensionsFromUrls && !string.IsNullOrEmpty(BlogConfig.FileExtension))
+                {
+                    href = href.Replace(BlogConfig.FileExtension, "");
+                }
+                <li><a href="@href" title="@pageItem.Description">@pageItem.Title</a></li>
+            }
+        </ul>
+    </div>
+</div>

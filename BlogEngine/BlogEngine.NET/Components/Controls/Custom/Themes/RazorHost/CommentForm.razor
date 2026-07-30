@@ -1,0 +1,44 @@
+@using BlogEngine.Core
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Resources.labels> Localizer
+@inject IJSRuntime JS
+
+<div class="comment-form well-global">
+    <h3 class="well-global-title" id="addcomment">@Localizer["addComment"]</h3>
+    <div class="form-group">
+        <input type="text" class="form-control" placeholder="@Localizer["name"]" @bind="Name" id="txtName" />
+    </div>
+    <div class="form-group">
+        <input type="text" class="form-control" placeholder="@Localizer["email"]" @bind="Email" id="txtEmail" />
+    </div>
+    @if (BlogSettings.Instance.EnableWebsiteInComments)
+    {
+        <div class="form-group">
+            <input type="text" class="form-control" placeholder="@Localizer["website"] (optional)" @bind="Website" id="txtWebsite" />
+        </div>
+    }
+    <div class="form-group" id="commentCompose">
+        <textarea class="form-control" id="txtContent" placeholder="@Localizer["comment"]" cols="50" rows="7" @bind="Content"></textarea>
+    </div>
+
+    <div id="commentCaptcha" class="form-group"></div>
+
+    <input type="button" id="btnSaveAjax" value="@Localizer["saveComment"]" class="btn btn-primary btn-block" @onclick="SubmitComment" />
+</div>
+
+@code {
+    /// <summary>
+    /// The post or publishable item this comment form is associated with.
+    /// </summary>
+    [Parameter] public IPublishable PostItem { get; set; } = default!;
+
+    private string Name { get; set; } = string.Empty;
+    private string Email { get; set; } = string.Empty;
+    private string Website { get; set; } = string.Empty;
+    private string Content { get; set; } = string.Empty;
+
+    private async Task SubmitComment()
+    {
+        // [PORT-TODO: Implement comment submission logic via the migrated API endpoint (e.g., /api/comment). The legacy code used BlogEngine.validateAndSubmitCommentForm() JS function.]
+        await JS.InvokeVoidAsync("BlogEngine.validateAndSubmitCommentForm");
+    }
+}

@@ -1,0 +1,184 @@
+@using BlogEngine.NET.Custom.Widgets
+@using Microsoft.AspNetCore.Http
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Resources.labels> Resources
+@{
+    // check if edit exists, no need to process
+    if (Context.Request.Method == "HEAD") { return; }
+
+    var NumberOfLinks = 10;
+    var TitleAdd = "";
+    var LinkAdd = "";
+    var targetNew = false;
+    var hdnId = "";
+    var validationErrors = new Dictionary<string, string>();
+
+    var widgetId = Context.Request.Query["id"].ToString();
+    var updateLink = BlogEngine.Core.Utils.RelativeWebRoot +
+        "Custom/Widgets/LinkList/edit.cshtml?id=" + widgetId;
+    var settings = Common.GetSettings(widgetId);
+    var linkList = new LinkList(widgetId);
+
+    var delId = Context.Request.Query["delid"].ToString();
+    if (!string.IsNullOrEmpty(delId))
+    {
+        linkList.RemoveLink(delId);
+    }
+    var editId = Context.Request.Query["editid"].ToString();
+    if (!string.IsNullOrEmpty(editId))
+    {
+        var item = linkList.GetLinkById(editId);
+        TitleAdd = item.Title;
+        LinkAdd = item.Url;
+        targetNew = item.Target == "on" ? true : false;
+        hdnId = item.Id;
+    }
+
+    if (Context.Request.Method == "POST" && Context.Request.HasFormContentType)
+    {
+        var formNumberOfLinks = Context.Request.Form["txtNumberOfLinks"].ToString();
+        var formBtnAdd = Context.Request.Form["btnAdd"].ToString();
+        var formBtnUpdate = Context.Request.Form["btnUpdate"].ToString();
+
+        // Validate number of links
+        if (string.IsNullOrEmpty(formNumberOfLinks))
+        {
+            validationErrors["txtNumberOfLinks"] = "Field is required";
+        }
+        else if (!int.TryParse(formNumberOfLinks, out _))
+        {
+            validationErrors["txtNumberOfLinks"] = "Field is numeric";
+        }
+
+        // Validate title and url when adding/updating
+        if (!string.IsNullOrEmpty(formBtnAdd) || !string.IsNullOrEmpty(formBtnUpdate))
+        {
+            if (string.IsNullOrEmpty(Context.Request.Form["txtTitle"].ToString()))
+            {
+                validationErrors["txtTitle"] = "Field is required";
+            }
+            if (string.IsNullOrEmpty(Context.Request.Form["txtUrl"].ToString()))
+            {
+                validationErrors["txtUrl"] = "Field is required";
+            }
+        }
+
+        if (validationErrors.Count == 0)
+        {
+            if (settings["numberoflinks"] != formNumberOfLinks)
+            {
+                settings["numberoflinks"] = formNumberOfLinks;
+                Common.SaveSettings(settings, widgetId);
+            }
+            if (!string.IsNullOrEmpty(formBtnAdd))
+            {
+                linkList.SaveLink("", Context.Request.Form["txtTitle"].ToString(), Context.Request.Form["txtUrl"].ToString(), Context.Request.Form["cbTarget"].ToString());
+            }
+            if (!string.IsNullOrEmpty(Context.Request.Form["hdnId"].ToString()))
+            {
+                linkList.SaveLink(Context.Request.Form["hdnId"].ToString(), Context.Request.Form["txtTitle"].ToString(), Context.Request.Form["txtUrl"].ToString(), Context.Request.Form["cbTarget"].ToString());
+            }
+            @:<script type="text/javascript">window.parent.toastr.success("Completed");</script>
+        }
+    }
+    if (settings != null && settings.Count > 0)
+    {
+        NumberOfLinks = int.Parse(settings["numberoflinks"]);
+    }
+    var links = linkList.GetLinks();
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <link rel="stylesheet" href="~/Content/bootstrap.min.css">
+    <link rel="stylesheet" href="~/Content/font-awesome.min.css">
+    <link rel="stylesheet" href="~/admin/themes/standard/css/styles.css">
+</head>
+<body class="widget-edit">
+    <div class="widget-edit-linklist">
+        <form method="post">
+            <div class="form-group">
+                <label>@Resources["labels.numberOfDisplayedItems"]</label>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="txtNumberOfLinks" name="txtNumberOfLinks" value="@NumberOfLinks" />
+                    <div class="input-group-btn">
+                        <button type="submit" id="btnSave" name="btnSave" class="btn btn-success">@Resources["labels.save"]</button>
+                    </div>
+                </div>
+            </div>
+            @if (validationErrors.ContainsKey("txtNumberOfLinks"))
+            {
+                <span class="field-validation-error">@validationErrors["txtNumberOfLinks"]</span>
+            }
+            <hr />
+            <div class="form-group">
+                <input placeholder="@Resources["labels.title"]" type="text" class="form-control" id="txtTitle" name="txtTitle" value="@TitleAdd" />
+                @if (validationErrors.ContainsKey("txtTitle"))
+                {
+                    <span class="field-validation-error">@validationErrors["txtTitle"]</span>
+                }
+            </div>
+            <div class="form-group">
+                <input placeholder="@Resources["labels.websiteUrl"]" type="text" class="form-control" id="txtUrl" name="txtUrl" value="@LinkAdd" />
+                @if (validationErrors.ContainsKey("txtUrl"))
+                {
+                    <span class="field-validation-error">@validationErrors["txtUrl"]</span>
+                }
+            </div>
+            <div class="row">
+                <div class="col-sm-6">
+                    <div class="form-group">
+                        <input type="checkbox" id="cbTarget" name="cbTarget" value="on" @(targetNew ? "checked" : "") /> Open in new window
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="form-group">
+                        @if (!string.IsNullOrEmpty(editId))
+                        {
+                            <button type="submit" id="btnUpdate" name="btnUpdate" formaction="@updateLink" class="btn btn-success">@Resources["labels.update"]</button>
+                        }
+                        else
+                        {
+                            <button type="submit" id="btnAdd" name="btnAdd" class="btn btn-success">@Resources["labels.addLink"]</button>
+                        }
+                    </div>
+                </div>
+            </div>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th width="10%">&nbsp;</th>
+                        <th width="35%">@Resources["labels.title"]</th>
+                        <th width="35%">@Resources["labels.url"]</th>
+                        <th width="20%">@Resources["labels.newWindow"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var link in links)
+                    {
+                        <tr>
+                            <td>
+                                <a href="?id=@widgetId&editid=@link.Id" title="@Resources["labels.edit"]"><i class="fa fa-pencil"></i></a> &nbsp;
+                                <a href="?id=@widgetId&delid=@link.Id" title="@Resources["labels.delete"]"><i class="fa fa-times"></i></a>
+                            </td>
+                            <td>@link.Title</td>
+                            <td>@link.Url</td>
+                            <td>
+                                @if (link.Target == "on")
+                                {
+                                    <i class="fa fa-check"></i>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (links.Count == 0)
+                    {
+                        <tr><td colspan="4">@Resources["labels.empty"]</td></tr>
+                    }
+                </tbody>
+            </table>
+            <input type="hidden" id="hdnId" name="hdnId" value="@hdnId" />
+        </form>
+
+    </div>
+</body>
+</html>

@@ -1,0 +1,39 @@
+@using BlogEngine.Core
+@using BlogEngine.Core.Data.Services
+@{
+    var title = Model.Title;
+    var authorUrl = Utils.RelativeWebRoot + "author";
+    var authorRss = Utils.RelativeWebRoot + "syndication.axd";
+
+    // [PORT-TODO: System.Web.Security.Membership is not available in ASP.NET Core. Replace Membership.GetAllUsers() with the migrated BlogEngine.Core membership provider or ASP.NET Core Identity UserManager. For now, deriving authors from published posts.]
+    var authors = Post.ApplicablePosts
+        .Select(p => p.Author)
+        .Distinct()
+        .OrderBy(a => a)
+        .ToList();
+}
+<div class="Widget widget authorlist">
+    <h4 class="WidgetHeader widget-header">
+        @title
+    </h4>
+    <div class="WidgetContent widget-content">
+        <ul id="authorlist" class="authorlist">
+            @foreach (var author in authors)
+            {
+                var postCount = Post.GetPostsByAuthor(author).Count;
+                if (postCount == 0)
+                {
+                    continue;
+                }
+            <li>
+                <a rel="nofollow" href="@authorRss?author=@author">
+                    <img width="32" height="32" class="author-avatar" alt="author avatar" src="@Avatar.GetSrc(author)">
+                </a>
+                <a class="authorlink" title="Author: @author" href="@authorUrl/@author">
+                    @author (@postCount)
+                </a>
+            </li>
+            }
+        </ul>
+    </div>
+</div>

@@ -1,0 +1,51 @@
+@inherits LayoutComponentBase
+@using Microsoft.AspNetCore.Components.Authorization
+
+<AuthorizeView>
+    <Authorized>
+        <link href="css/bootstrap.css" rel="stylesheet" />
+        <style>
+            .alert-info { margin-right: 10px; }
+            input[type="checkbox"] { margin-right: 6px !important; }
+        </style>
+
+        <div id="StatusBox">
+            <div id="AdminStatus" class="@StatusCssClass">
+                @((MarkupString)StatusMessage)
+                @if (!string.IsNullOrEmpty(StatusMessage))
+                {
+                    <a href="javascript:void(0)" @onclick="HideStatus" style="width:20px;float:right">X</a>
+                }
+            </div>
+        </div>
+
+        @Body
+    </Authorized>
+    <NotAuthorized>
+        <!-- [PORT-TODO: Redirect unauthorized users to login page — replace with NavigationManager.NavigateTo or RedirectToLogin component] -->
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private string StatusCssClass { get; set; } = string.Empty;
+    private string StatusMessage { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Sets the status message displayed in the admin status box.
+    /// </summary>
+    /// <param name="cssClass">The CSS class for the status (e.g. "alert-info", "alert-danger").</param>
+    /// <param name="msg">The message to display.</param>
+    public void SetStatus(string cssClass, string msg)
+    {
+        StatusCssClass = cssClass;
+        StatusMessage = System.Net.WebUtility.HtmlEncode(msg);
+        StateHasChanged();
+    }
+
+    private void HideStatus()
+    {
+        StatusMessage = string.Empty;
+        StatusCssClass = string.Empty;
+        StateHasChanged();
+    }
+}

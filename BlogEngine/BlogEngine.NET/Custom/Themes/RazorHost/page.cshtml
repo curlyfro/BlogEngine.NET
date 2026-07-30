@@ -1,0 +1,6 @@
+@using BlogEngine.Core
+@{
+    // [PORT-TODO: This layout file references a theme-specific site.cshtml layout. Verify layout path resolution works in ASP.NET Core.]
+    Layout = string.Format("{0}Custom/Themes/{1}/site.cshtml", Utils.ApplicationRelativeWebRoot, BlogSettings.Instance.Theme);
+}
+@RenderBody()

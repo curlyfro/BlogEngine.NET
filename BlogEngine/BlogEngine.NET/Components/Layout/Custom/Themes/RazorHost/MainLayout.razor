@@ -1,0 +1,26 @@
+@inherits LayoutComponentBase
+
+<!-- [PORT-TODO: The original RazorHost site.master dynamically parsed a Razor theme file at runtime,
+     injecting head content, body attributes, and before/after body markup around the page content.
+     In Blazor, theme customization should be handled via CSS isolation, cascading parameters,
+     or a theme service. The Persian culture fix from Page_Load should be handled in middleware
+     (e.g. UseRequestLocalization in Program.cs).] -->
+
+<div class="body">
+    <!-- [PORT-TODO: phBeforePageBody — original master injected dynamic before-body content
+         parsed from a Razor theme template. Implement theme-level chrome here or via a
+         RenderFragment parameter from the theme system.] -->
+
+    @Body
+
+    <!-- [PORT-TODO: phAfterPageBody — original master injected dynamic after-body content
+         parsed from a Razor theme template. Implement theme-level footer content here or via a
+         RenderFragment parameter from the theme system.] -->
+</div>
+
+@code {
+    // [PORT-TODO: The original code-behind (RazorHostSite) used RazorHelpers.ParseRazor to
+    // dynamically parse a Razor theme file and inject its head/body content. This pattern
+    // does not translate directly to Blazor. Consider using a theme service that provides
+    // layout fragments, or implement theme switching via multiple layout components.]
+}

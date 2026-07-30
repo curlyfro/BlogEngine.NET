@@ -1,0 +1,59 @@
+@using BlogEngine.Core
+@using Microsoft.AspNetCore.Components
+
+<ul id="id_@Comment.Id">
+    <li class="comment-item">
+        <div class="comment-content @(Post.Author.Equals(Comment.Author, StringComparison.OrdinalIgnoreCase) ? " self" : "")">
+            @((MarkupString)Gravatar(48))
+            <div class="comment-author">
+                @if (Comment.Website != null)
+                {
+                    <a href="@Comment.Website" rel="nofollow" class="url fn">@Comment.Author</a>
+                }
+                else
+                {
+                    <a class="fn">@Comment.Author</a>
+                }
+            </div>
+            <div class="comment-text">
+                @((MarkupString)Text)
+            </div>
+            <div class="comment-replylink">
+                <span>@Comment.DateCreated.ToString("dd MMMM yyyy")</span> - @((MarkupString)ReplyToLink)
+            </div>
+            <div class="comment-adminlinks">
+                @((MarkupString)(AdminLinks.Length > 2 ? AdminLinks.Substring(2) : AdminLinks))
+            </div>
+        </div>
+        <div id="replies_@Comment.Id" style="@((Comment.Comments.Count == 0 || Comment.Email == "pingback" || Comment.Email == "trackback") ? "display:none;" : "")">
+            @ChildContent
+        </div>
+    </li>
+</ul>
+
+@code {
+    [Parameter] public Comment Comment { get; set; } = default!;
+    [Parameter] public Post Post { get; set; } = default!;
+    [Parameter] public string Text { get; set; } = "";
+    [Parameter] public string ReplyToLink { get; set; } = "";
+    [Parameter] public string AdminLinks { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    // [PORT-TODO: Gravatar helper was provided by CommentViewBase. Implement or inject a service that generates gravatar markup.]
+    private string Gravatar(int size)
+    {
+        if (Comment?.Email == null)
+            return string.Empty;
+
+        var hash = GetMd5Hash(Comment.Email.Trim().ToLowerInvariant());
+        var url = $"https://www.gravatar.com/avatar/{hash}?s={size}&d=mm";
+        return $"<img src=\"{url}\" alt=\"{Comment.Author}\" width=\"{size}\" height=\"{size}\" class=\"gravatar\" />";
+    }
+
+    private static string GetMd5Hash(string input)
+    {
+        using var md5 = System.Security.Cryptography.MD5.Create();
+        var bytes = md5.ComputeHash(System.Text.Encoding.UTF8.GetBytes(input));
+        return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
+}

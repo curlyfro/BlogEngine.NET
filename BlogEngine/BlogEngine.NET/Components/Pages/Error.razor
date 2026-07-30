@@ -1,0 +1,45 @@
+@page "/error"
+@rendermode InteractiveServer
+@using BlogEngine.Core
+@inject IHttpContextAccessor HttpContextAccessor
+
+<div class="post page-global">
+    <h2 class="page-global-title">@BlogSettings.Instance.ErrorTitle</h2>
+    @((MarkupString)BlogSettings.Instance.ErrorText)
+    @if (showErrorDetails)
+    {
+        <div id="divErrorDetails">
+            <h2>Error Details:</h2>
+            <p id="pDetails">@((MarkupString)errorDetailsHtml)</p>
+        </div>
+    }
+</div>
+
+@code {
+    private bool showErrorDetails;
+    private string errorDetailsHtml = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        OutputErrorDetails();
+    }
+
+    private void OutputErrorDetails()
+    {
+        string contextItemKey = "LastErrorDetails";
+
+        var httpContext = HttpContextAccessor.HttpContext;
+        if (httpContext != null &&
+            Security.IsAuthorizedTo(Rights.ViewDetailedErrorMessages) &&
+            httpContext.Items.ContainsKey(contextItemKey))
+        {
+            string? errorDetails = httpContext.Items[contextItemKey] as string;
+
+            if (!string.IsNullOrEmpty(errorDetails))
+            {
+                showErrorDetails = true;
+                errorDetailsHtml = errorDetails.Replace(System.Environment.NewLine, "<br /><br />");
+            }
+        }
+    }
+}

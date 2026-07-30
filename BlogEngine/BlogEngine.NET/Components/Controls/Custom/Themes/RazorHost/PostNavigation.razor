@@ -1,0 +1,34 @@
+@using BlogEngine.Core
+@using BlogEngine.Core.Web.Controls
+
+@if (!string.IsNullOrEmpty(_navigation.PreviousPostUrl) || !string.IsNullOrEmpty(_navigation.NextPostUrl))
+{
+    <nav class="post-navigation">
+        @if (!string.IsNullOrEmpty(_navigation.PreviousPostUrl))
+        {
+            <a href="@_navigation.PreviousPostUrl" class="nav-prev" title="@_navigation.PreviousPostTitle">
+                &laquo; @_navigation.PreviousPostTitle
+            </a>
+        }
+        @if (!string.IsNullOrEmpty(_navigation.NextPostUrl))
+        {
+            <a href="@_navigation.NextPostUrl" class="nav-next" title="@_navigation.NextPostTitle">
+                @_navigation.NextPostTitle &raquo;
+            </a>
+        }
+    </nav>
+}
+
+@code {
+    [Parameter] public Post? CurrentPost { get; set; }
+
+    private PostNavigationBase _navigation = new();
+
+    protected override void OnParametersSet()
+    {
+        if (CurrentPost != null)
+        {
+            _navigation.CurrentPost = CurrentPost;
+        }
+    }
+}

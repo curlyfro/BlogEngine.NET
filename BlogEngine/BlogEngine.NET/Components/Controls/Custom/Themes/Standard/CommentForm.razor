@@ -1,0 +1,61 @@
+@using BlogEngine.Core
+@inject IJSRuntime JS
+
+<div class="comment-form well-global">
+    <h3 class="well-global-title" id="addcomment">@Labels.AddComment</h3>
+    <div class="form-group">
+        <input type="text" class="form-control" placeholder="@Labels.Name" @bind="CommentName" id="txtName" />
+    </div>
+    <div class="form-group">
+        <input type="text" placeholder="@Labels.Email" class="form-control" @bind="CommentEmail" id="txtEmail" />
+    </div>
+    @if (BlogSettings.Instance.EnableWebsiteInComments)
+    {
+        <div class="form-group">
+            <input type="text" placeholder="@Labels.Website (optional)" class="form-control" @bind="CommentWebsite" id="txtWebsite" />
+        </div>
+    }
+    <div class="form-group" id="commentCompose">
+        <textarea class="form-control" id="txtContent" placeholder="@Labels.Comment" cols="50" rows="7" @bind="CommentContent"></textarea>
+    </div>
+
+    <div id="commentCaptcha" class="form-group"></div>
+
+    <input type="button" id="btnSaveAjax" value="@Labels.SaveComment" class="btn btn-primary btn-block" @onclick="SubmitComment" />
+</div>
+
+@code {
+    /// <summary>
+    /// The post to which the comment is being added.
+    /// </summary>
+    [Parameter] public Post? Post { get; set; }
+
+    /// <summary>
+    /// Callback invoked when a comment is successfully submitted.
+    /// </summary>
+    [Parameter] public EventCallback CommentSubmitted { get; set; }
+
+    private string CommentName { get; set; } = "";
+    private string CommentEmail { get; set; } = "";
+    private string CommentWebsite { get; set; } = "";
+    private string CommentContent { get; set; } = "";
+
+    // [PORT-TODO: Localization labels are accessed via a static Labels helper class; replace with IStringLocalizer<T> when resource migration is complete.]
+    private static class Labels
+    {
+        // [PORT-TODO: Wire these to IStringLocalizer or a shared resource class for localized labels.]
+        public static string AddComment => "Add Comment";
+        public static string Name => "Name";
+        public static string Email => "Email";
+        public static string Website => "Website";
+        public static string Comment => "Comment";
+        public static string SaveComment => "Save Comment";
+    }
+
+    private async Task SubmitComment()
+    {
+        // [PORT-TODO: Implement server-side comment validation and submission logic previously handled by BlogEngine.validateAndSubmitCommentForm() JS function.]
+        await JS.InvokeVoidAsync("BlogEngine.validateAndSubmitCommentForm");
+        await CommentSubmitted.InvokeAsync();
+    }
+}

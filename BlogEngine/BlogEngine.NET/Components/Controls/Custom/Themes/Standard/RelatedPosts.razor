@@ -1,0 +1,37 @@
+@using BlogEngine.Core.Web.Controls
+
+@if (RelatedPostList != null && RelatedPostList.Any())
+{
+    <div id="relatedPosts" class="well-global">
+        <h3 class="well-global-title">@Labels.RelatedPosts</h3>
+        <ul class="related-posts">
+            @foreach (var item in RelatedPostList)
+            {
+                <li class="related-posts-item">
+                    <a href="@item.Link">@item.Title</a>
+                    <p>@item.Description</p>
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    /// <summary>
+    /// The list of related posts to display.
+    /// </summary>
+    [Parameter] public IEnumerable<RelatedPost> RelatedPostList { get; set; } = Enumerable.Empty<RelatedPost>();
+
+    // [PORT-TODO: The original control inherited from RelatedPostsBase which populated RelatedPostList automatically.
+    // The parent page/component must now pass RelatedPostList as a parameter, or this component
+    // should inject a service that provides related posts for the current post.]
+
+    /// <summary>
+    /// Label text for the section header. Replace with IStringLocalizer injection if localizing.
+    /// </summary>
+    private static class Labels
+    {
+        // [PORT-TODO: Replace with IStringLocalizer<RelatedPosts> for proper localization from App_GlobalResources]
+        public static string RelatedPosts => "Related Posts";
+    }
+}

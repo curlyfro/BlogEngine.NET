@@ -1,0 +1,105 @@
+@using BlogEngine.Core
+@inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Resources.labels> Labels
+@{
+    var name = HttpContextAccessor.HttpContext?.User?.Identity?.Name ?? string.Empty;
+    var src = Utils.ApplicationRelativeWebRoot + "Content/images/blog/noavatar.jpg";
+    var displayName = "Anonymous";
+
+    var profile = AuthorProfile.GetProfile(name);
+    if (profile != null)
+    {
+        if (!string.IsNullOrEmpty(profile.PhotoUrl))
+        {
+            <!-- [PORT-TODO: image.axd handler is removed in ASP.NET Core — replace with a static file path or image controller endpoint] -->
+            src = Utils.ApplicationRelativeWebRoot + "image.axd?picture=/avatars/" + profile.PhotoUrl;
+        }
+        displayName = profile.DisplayName;
+    }
+}
+<div class="nav-user">
+    <div class="nav-user-info">
+        <div class="nav-user-img"><img src="@src" /></div>
+        <div class="nav-user-name text-ellipsis">@displayName</div>
+    </div>
+    <ul class="nav-user-actions clearfix">
+        <li title="@Labels["logoff"]"><a href="{{SiteVars.RelativeWebRoot}}Account/login.aspx?logoff"><i class="fa fa-power-off"></i></a></li>
+        <li title="@Labels["changePassword"]"><a href="{{SiteVars.RelativeWebRoot}}Account/change-password.aspx" target="_blank"><i class="fa fa-key"></i></a></li>
+        <li title="@Labels["profile"]"><a href="{{SiteVars.RelativeWebRoot}}admin/#/security/profile"><i class="fa fa-user"></i></a></li>
+        <li title="@Labels["viewMyBlog"]"><a href="{{SiteVars.RelativeWebRoot}}" target="_blank"><i class="fa fa-globe"></i></a></li>
+    </ul>
+</div>
+<div class="nav-sidebar">
+    <ul data-ng-controller="NavController">
+        @if (Security.IsAuthorizedTo(Rights.ViewDashboard))
+        {
+            <li id="mu-dashboard" class="active"><a href="{{SiteVars.RelativeWebRoot}}admin/#/dashboard"><i class="fa fa-th-large"></i> @Labels["dashboard"]</a></li>
+        }
+        <li id="mu-content">
+            <a href="{{SiteVars.RelativeWebRoot}}admin/#/content/posts"><i class="fa fa-align-justify"></i> @Labels["content"]</a>
+            <ul class="sub-nav-sidebar">
+                <li id="mu-posts" data-ng-class="{ active: isActive('/content/posts')}"><a href="{{SiteVars.RelativeWebRoot}}admin/#/content/posts">@Labels["posts"]</a></li>
+                @if (BlogSettings.Instance.CommentProvider == BlogSettings.CommentsBy.BlogEngine)
+                {
+                    <li id="mu-comments" data-ng-class="{ active: isActive('/content/comments')}"><a href="{{SiteVars.RelativeWebRoot}}admin/#/content/comments">@Labels["comments"]</a></li>
+                }
+                <li id="mu-pages" data-ng-class="{ active: isActive('/content/pages')}"><a href="{{SiteVars.RelativeWebRoot}}admin/#/content/pages">@Labels["pages"]</a></li>
+                <li data-ng-class="{ active: isActive('/content/categories')}"><a href="{{SiteVars.RelativeWebRoot}}admin/#/content/categories">@Labels["categories"]</a></li>
+                <li data-ng-class="{ active: isActive('/content/tags')}"><a href="{{SiteVars.RelativeWebRoot}}admin/#/content/tags">@Labels["tags"]</a></li>
+                @if (Blog.CurrentInstance.IsPrimary && Security.IsAdministrator && BlogConfig.UsageScenario == "multiblogs")
+                {
+                    <li data-ng-class="{ active: isActive('/content/blogs')}"><a href="{{SiteVars.RelativeWebRoot}}admin/#/content/blogs">@Labels["blogs"]</a></li>
+                }
+            </ul>
+        </li>
+        @if (Security.IsAuthorizedTo(Rights.ManageExtensions))
+        {
+            <li id="mu-custom">
+                <a href="{{SiteVars.RelativeWebRoot}}admin/#/custom/themes"><i class="fa fa-sliders"></i> @Labels["custom"]</a>
+                <ul class="sub-nav-sidebar">
+                    <li data-ng-class="{ active: isActive('/custom/themes')}"><a class="ng-binding" href="{{SiteVars.RelativeWebRoot}}admin/#/custom/themes">@Labels["themes"]</a></li>
+                    <li data-ng-class="{ active: isActive('/custom/plugins')}"><a class="ng-binding" href="{{SiteVars.RelativeWebRoot}}admin/#/custom/plugins">@Labels["plugins"]</a></li>
+                    <li data-ng-class="{ active: isActive('/custom/widgets')}"><a class="ng-binding" href="{{SiteVars.RelativeWebRoot}}admin/#/custom/widgets">@Labels["widgets"]</a></li>
+                </ul>
+            </li>
+        }
+        @if (BlogConfig.UsageScenario == "multiusers")
+        {
+            <li id="mu-users">
+                <a href="{{SiteVars.RelativeWebRoot}}admin/#/security/profile"><i class="fa fa-user"></i> @Labels["users"]</a>
+                <ul class="sub-nav-sidebar">
+                    <li data-ng-class="{ active: isActive('/security/profile')}"><a class="ng-binding" href="{{SiteVars.RelativeWebRoot}}admin/#/security/profile">@Labels["profile"]</a></li>
+                    @if (Security.IsAuthorizedTo(Rights.ViewRoles))
+                    {
+                        <li data-ng-class="{ active: isActive('/security/roles')}"><a class="ng-binding" href="{{SiteVars.RelativeWebRoot}}admin/#/security/roles">@Labels["roles"]</a></li>
+                    }
+                    @if (Security.IsAuthorizedTo(Rights.EditOtherUsers))
+                    {
+                        <li data-ng-class="{ active: isActive('/security/users')}"><a class="ng-binding" href="{{SiteVars.RelativeWebRoot}}admin/#/security/users">@Labels["users"]</a></li>
+                    }
+                </ul>
+            </li>
+        }
+        @if (Security.IsAuthorizedTo(Rights.AccessAdminSettingsPages))
+        {
+            <li id="mu-settings">
+                <a href="{{SiteVars.RelativeWebRoot}}admin/#/settings/basic"><i class="fa fa-cog"></i> @Labels["settings"]</a>
+                <ul class="sub-nav-sidebar">
+                    <li data-ng-class="{ active: isActive('/settings/basic')}"><a class="ng-binding" href="{{SiteVars.RelativeWebRoot}}admin/#/settings/basic">@Labels["basic"]</a></li>
+                    <li data-ng-class="{ active: isActive('/settings/email')}"><a class="ng-binding" href="{{SiteVars.RelativeWebRoot}}admin/#/settings/email">@Labels["email"]</a></li>
+                    <li data-ng-class="{ active: isActive('/settings/feed')}"><a class="ng-binding" href="{{SiteVars.RelativeWebRoot}}admin/#/settings/feed">@Labels["feed"]</a></li>
+                    <li data-ng-class="{ active: isActive('/settings/comments')}"><a class="ng-binding" href="{{SiteVars.RelativeWebRoot}}admin/#/settings/comments">@Labels["comments"]</a></li>
+                    <li data-ng-class="{ active: isActive('/settings/controls')}"><a class="ng-binding" href="{{SiteVars.RelativeWebRoot}}admin/#/settings/controls">@Labels["controls"]</a></li>
+                    @if (BlogConfig.UsageScenario != "singleblog" && Blog.CurrentInstance.IsPrimary)
+                    {
+                        <li data-ng-class="{ active: isActive('/settings/advanced')}"><a class="ng-binding" href="{{SiteVars.RelativeWebRoot}}admin/#/settings/advanced">@Labels["advanced"]</a></li>
+                    }
+                </ul>
+            </li>
+        }
+        <li id="mu-about"><a href="{{SiteVars.RelativeWebRoot}}admin/about.cshtml"><i class="fa fa-info-circle"></i>@Labels["about"]</a></li>
+    </ul>
+</div>
+<div class="logo-sidebar">
+    <a href="https://blogengine.io/" target="_blank" title="BlogEngine.NET - Version @BlogSettings.Instance.Version()"><img src="~/admin/themes/standard/img/logo-sidebar.png" alt="BlogEngine.NET" /></a>
+</div>

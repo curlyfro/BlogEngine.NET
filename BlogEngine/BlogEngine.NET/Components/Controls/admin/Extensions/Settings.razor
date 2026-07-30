@@ -1,0 +1,452 @@
+@using BlogEngine.Core
+@using BlogEngine.Core.Web.Extensions
+@using Microsoft.AspNetCore.Components
+@using System.Collections.Specialized
+@using System.Data
+
+<h4>@SettingName <!-- [PORT-TODO: Replace with localized "settings" label via IStringLocalizer] --></h4>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div style="color:Red; padding:5px 0 5px 0; display:block;">@errorMessage</div>
+}
+
+@if (!string.IsNullOrEmpty(infoMessage))
+{
+    <div style="color:Green; padding:5px 0 5px 0; display:block;">@infoMessage</div>
+}
+
+@if (_settings != null && !string.IsNullOrEmpty(_settings.Help))
+{
+    <div class="alert alert-info">@_settings.Help</div>
+}
+
+@if (_settings != null && _settings.ShowAdd)
+{
+    <div class="form-horizontal">
+        @foreach (var par in _settings.Parameters)
+        {
+            @if (par.ParamType != ParameterType.Boolean)
+            {
+                <label style="width:250px;">@par.Label</label><br />
+            }
+
+            @if (par.ParamType == ParameterType.Boolean)
+            {
+                <input type="checkbox" class="mgrCheck" checked="@GetBoolValue(par)"
+                       @onchange="@((ChangeEventArgs e) => SetFormValue(par.Name, e.Value?.ToString() ?? string.Empty))" />
+                <label class="mgrCheckLbl">@par.Label</label><br />
+            }
+            else if (par.ParamType == ParameterType.DropDown)
+            {
+                <select class="form-control" style="width:250px;"
+                        @onchange="(e) => SetFormValue(par.Name, e.Value?.ToString() ?? string.Empty)">
+                    @foreach (var item in par.Values)
+                    {
+                        var parts = item.Split('|');
+                        var val = parts[0];
+                        var text = parts.Length == 1 ? parts[0] : parts[1];
+                        <option value="@val" selected="@(val == par.SelectedValue)">@text</option>
+                    }
+                </select><br />
+            }
+            else if (par.ParamType == ParameterType.ListBox)
+            {
+                <select size="@par.Values.Count" style="width:250px;"
+                        @onchange="(e) => SetFormValue(par.Name, e.Value?.ToString() ?? string.Empty)">
+                    @foreach (var item in par.Values)
+                    {
+                        <option value="@item" selected="@(item == par.SelectedValue)">@item</option>
+                    }
+                </select><br />
+            }
+            else if (par.ParamType == ParameterType.RadioGroup)
+            {
+                <div class="mgrRadioList" style="display:inline-flex; gap:10px;">
+                    @foreach (var item in par.Values)
+                    {
+                        <label>
+                            <input type="radio" name="@par.Name" value="@item"
+                                   checked="@(item == par.SelectedValue)"
+                                   @onchange="(e) => SetFormValue(par.Name, e.Value?.ToString() ?? string.Empty)" />
+                            @item
+                        </label>
+                    }
+                </div><br />
+            }
+            else
+            {
+                <input type="text" class="form-control" style="width:250px;" maxlength="@par.MaxLength"
+                       value="@GetScalarValue(par)"
+                       @onchange="(e) => SetFormValue(par.Name, e.Value?.ToString() ?? string.Empty)" /><br />
+            }
+        }
+    </div>
+
+    <div style="margin: 10px 0; padding-bottom: 10px; border-bottom: 1px solid #ccc; display:block">
+        <button class="btn btn-success btn-header" @onclick="OnAddClick">
+            @buttonText
+        </button>
+    </div>
+}
+
+@if (_settings != null && !_settings.IsScalar && dataTable != null)
+{
+    <table class="beTable" style="width:100%; border-collapse:collapse; border:1px ridge;" cellpadding="3">
+        <thead style="background-color:#f9f9f9; text-align:left;">
+            <tr>
+                @if (GenerateEditButton)
+                {
+                    <th></th>
+                }
+                @if (GenerateDeleteButton)
+                {
+                    <th></th>
+                }
+                @foreach (DataColumn col in dataTable.Columns)
+                {
+                    <th>@col.ColumnName</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @for (int rowIdx = 0; rowIdx < dataTable.Rows.Count; rowIdx++)
+            {
+                var currentRowIdx = rowIdx;
+                var row = dataTable.Rows[rowIdx];
+                var isAlternate = rowIdx % 2 == 1;
+                <tr style="@(isAlternate ? "background-color:#f7f7f7;" : "")">
+                    @if (GenerateEditButton)
+                    {
+                        <td>
+                            @if (editIndex == currentRowIdx)
+                            {
+                                <button class="btn btn-sm btn-primary" @onclick="() => UpdateRow(currentRowIdx)">Update</button>
+                                <button class="btn btn-sm btn-default" @onclick="CancelEdit">Cancel</button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-link" @onclick="() => EditRow(currentRowIdx)">Edit</button>
+                            }
+                        </td>
+                    }
+                    @if (GenerateDeleteButton)
+                    {
+                        <td>
+                            <button class="btn btn-sm btn-link" @onclick="() => DeleteRow(currentRowIdx)">Delete</button>
+                        </td>
+                    }
+                    @foreach (DataColumn col in dataTable.Columns)
+                    {
+                        <td>
+                            @if (editIndex == currentRowIdx)
+                            {
+                                <input type="text" value="@row[col].ToString()"
+                                       @onchange="(e) => SetEditValue(col.ColumnName, e.Value?.ToString() ?? string.Empty)" />
+                            }
+                            else
+                            {
+                                @row[col].ToString()
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [Parameter] public string ExtensionName { get; set; } = string.Empty;
+    [Parameter] public string SettingName { get; set; } = string.Empty;
+    [Parameter] public bool GenerateEditButton { get; set; } = true;
+    [Parameter] public bool GenerateDeleteButton { get; set; } = true;
+
+    private ExtensionSettings? _settings;
+    private string errorMessage = string.Empty;
+    private string infoMessage = string.Empty;
+    private string buttonText = "Add";
+    private DataTable? dataTable;
+    private int editIndex = -1;
+    private Dictionary<string, string> formValues = new();
+    private Dictionary<string, string> editValues = new();
+
+    protected override void OnParametersSet()
+    {
+        // [PORT-TODO: Add authorization check equivalent to Security.DemandUserHasRight(Rights.AccessAdminPages)]
+        if (string.IsNullOrEmpty(ExtensionName))
+            ExtensionName = SettingName;
+
+        if (!string.IsNullOrEmpty(ExtensionName) && !string.IsNullOrEmpty(SettingName))
+        {
+            LoadSettings();
+        }
+    }
+
+    private void LoadSettings()
+    {
+        _settings = ExtensionManager.GetSettings(ExtensionName, SettingName);
+        if (_settings == null) return;
+
+        GenerateDeleteButton = _settings.ShowDelete;
+        GenerateEditButton = _settings.ShowEdit;
+
+        if (_settings.IsScalar)
+        {
+            buttonText = "Save"; // [PORT-TODO: Use IStringLocalizer for labels.save]
+            InitScalarFormValues();
+        }
+        else
+        {
+            buttonText = _settings.ShowAdd ? "Add" : string.Empty; // [PORT-TODO: Use IStringLocalizer for labels.add]
+            dataTable = _settings.GetDataTable();
+        }
+    }
+
+    private void InitScalarFormValues()
+    {
+        if (_settings == null) return;
+        formValues.Clear();
+        foreach (var par in _settings.Parameters)
+        {
+            if (par.Values != null && par.Values.Count > 0)
+            {
+                formValues[par.Name] = par.Values[0];
+            }
+            else
+            {
+                formValues[par.Name] = string.Empty;
+            }
+        }
+    }
+
+    private bool GetBoolValue(ExtensionParameter par)
+    {
+        if (formValues.TryGetValue(par.Name, out var val))
+        {
+            return bool.TryParse(val, out var b) && b;
+        }
+        if (par.Values != null && par.Values.Count > 0)
+        {
+            return bool.TryParse(par.Values[0], out var b) && b;
+        }
+        return false;
+    }
+
+    private string GetScalarValue(ExtensionParameter par)
+    {
+        if (formValues.TryGetValue(par.Name, out var val))
+        {
+            return val;
+        }
+        if (par.Values != null && par.Values.Count > 0)
+        {
+            return par.Values[0];
+        }
+        return string.Empty;
+    }
+
+    private void SetFormValue(string name, string value)
+    {
+        formValues[name] = value;
+    }
+
+    private void SetEditValue(string columnName, string value)
+    {
+        editValues[columnName] = value;
+    }
+
+    private void OnAddClick()
+    {
+        if (_settings == null) return;
+
+        errorMessage = string.Empty;
+        infoMessage = string.Empty;
+
+        if (!IsValidForm())
+            return;
+
+        foreach (var par in _settings.Parameters)
+        {
+            if (formValues.TryGetValue(par.Name, out var val))
+            {
+                if (par.ParamType == ParameterType.Boolean)
+                {
+                    _settings.UpdateScalarValue(par.Name, val);
+                }
+                else if (par.ParamType == ParameterType.DropDown ||
+                         par.ParamType == ParameterType.ListBox ||
+                         par.ParamType == ParameterType.RadioGroup)
+                {
+                    _settings.UpdateSelectedValue(par.Name, val);
+                }
+                else
+                {
+                    if (_settings.IsScalar)
+                    {
+                        _settings.UpdateScalarValue(par.Name, val);
+                    }
+                    else
+                    {
+                        _settings.AddValue(par.Name, val);
+                    }
+                }
+            }
+        }
+
+        ExtensionManager.SaveSettings(ExtensionName, _settings);
+
+        if (_settings.IsScalar)
+        {
+            infoMessage = "The values have been saved."; // [PORT-TODO: Use IStringLocalizer for labels.theValuesSaved]
+        }
+        else
+        {
+            dataTable = _settings.GetDataTable();
+            // Clear form values for non-scalar (add new row scenario)
+            foreach (var par in _settings.Parameters)
+            {
+                formValues[par.Name] = string.Empty;
+            }
+        }
+    }
+
+    private void EditRow(int rowIndex)
+    {
+        editIndex = rowIndex;
+        editValues.Clear();
+        if (dataTable != null && rowIndex < dataTable.Rows.Count)
+        {
+            foreach (DataColumn col in dataTable.Columns)
+            {
+                editValues[col.ColumnName] = dataTable.Rows[rowIndex][col].ToString() ?? string.Empty;
+            }
+        }
+    }
+
+    private void CancelEdit()
+    {
+        editIndex = -1;
+        editValues.Clear();
+    }
+
+    private void UpdateRow(int rowIndex)
+    {
+        if (_settings == null) return;
+        errorMessage = string.Empty;
+
+        var updateValues = new StringCollection();
+        foreach (var par in _settings.Parameters)
+        {
+            var val = editValues.TryGetValue(par.Name, out var v) ? v : string.Empty;
+            updateValues.Add(val);
+        }
+
+        for (int i = 0; i < _settings.Parameters.Count; i++)
+        {
+            var parName = _settings.Parameters[i].Name;
+            if (_settings.IsRequiredParameter(parName) && string.IsNullOrEmpty(updateValues[i]))
+            {
+                errorMessage = $"\"{_settings.GetLabel(parName)}\" is a required field."; // [PORT-TODO: Use IStringLocalizer]
+                return;
+            }
+
+            if (parName == _settings.KeyField && _settings.IsKeyValueExists(updateValues[i]!))
+            {
+                if (!_settings.IsOldValue(parName, updateValues[i]!, rowIndex))
+                {
+                    errorMessage = $"\"{updateValues[i]}\" already exists."; // [PORT-TODO: Use IStringLocalizer]
+                    return;
+                }
+            }
+            else
+            {
+                _settings.Parameters[i].Values[rowIndex] = updateValues[i]!;
+            }
+        }
+
+        ExtensionManager.SaveSettings(ExtensionName, _settings);
+        editIndex = -1;
+        editValues.Clear();
+        dataTable = _settings.GetDataTable();
+    }
+
+    private void DeleteRow(int rowIndex)
+    {
+        if (_settings == null) return;
+
+        foreach (var par in _settings.Parameters)
+        {
+            par.DeleteValue(rowIndex);
+        }
+
+        ExtensionManager.SaveSettings(ExtensionName, _settings);
+        dataTable = _settings.GetDataTable();
+    }
+
+    private bool IsValidForm()
+    {
+        if (_settings == null) return false;
+
+        foreach (var par in _settings.Parameters)
+        {
+            if (par.ParamType == ParameterType.Boolean || par.ParamType == ParameterType.DropDown ||
+                par.ParamType == ParameterType.ListBox || par.ParamType == ParameterType.RadioGroup)
+                continue;
+
+            var val = formValues.TryGetValue(par.Name, out var v) ? v : string.Empty;
+
+            if (_settings.IsRequiredParameter(par.Name) && string.IsNullOrEmpty(val?.Trim()))
+            {
+                errorMessage = $"\"{_settings.GetLabel(par.Name)}\" is a required field."; // [PORT-TODO: Use IStringLocalizer]
+                return false;
+            }
+
+            if (!string.IsNullOrEmpty(val) && !ValidateType(par.Name, val))
+            {
+                errorMessage = $"\"{_settings.GetLabel(par.Name)}\" must be a {_settings.GetParameterType(par.Name)}";
+                return false;
+            }
+
+            if (!_settings.IsScalar && _settings.KeyField == par.Name && _settings.IsKeyValueExists(val?.Trim() ?? string.Empty))
+            {
+                errorMessage = $"\"{val}\" already exists."; // [PORT-TODO: Use IStringLocalizer]
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private bool ValidateType(string parameterName, string val)
+    {
+        try
+        {
+            switch (_settings!.GetParameterType(parameterName))
+            {
+                case ParameterType.Boolean:
+                    bool.Parse(val);
+                    break;
+                case ParameterType.Integer:
+                    int.Parse(val);
+                    break;
+                case ParameterType.Long:
+                    long.Parse(val);
+                    break;
+                case ParameterType.Float:
+                    float.Parse(val);
+                    break;
+                case ParameterType.Double:
+                    double.Parse(val);
+                    break;
+                case ParameterType.Decimal:
+                    decimal.Parse(val);
+                    break;
+            }
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+        return true;
+    }
+}

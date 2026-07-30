@@ -1,0 +1,76 @@
+@page "/admin/Extensions/Settings"
+@rendermode InteractiveServer
+@using BlogEngine.Core
+@using BlogEngine.Core.Web.Extensions
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@attribute [Authorize]
+@inject NavigationManager Navigation
+
+<div class="content-box-outer">
+    <div class="content-box-left">
+        @if (visibleSettings != null && visibleSettings.Count > 0)
+        {
+            @foreach (var setting in visibleSettings)
+            {
+                <!-- [PORT-TODO: Replace with ported Settings.ascx Blazor component (ExtensionSettings control) once available] -->
+                <div id="@setting.Name">
+                    <h4>@setting.Name</h4>
+                    <p>Extension setting: @setting.Name</p>
+                </div>
+            }
+        }
+        <input type="hidden" id="args" value="@args" />
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "ext")]
+    public string? ExtName { get; set; }
+
+    private string args = string.Empty;
+    private List<ExtensionSettings>? visibleSettings;
+
+    protected override void OnInitialized()
+    {
+        // [PORT-TODO: Replace Security.DemandUserHasRight with ASP.NET Core authorization policy check]
+        // Security.DemandUserHasRight(Rights.AccessAdminPages, true);
+
+        if (string.IsNullOrEmpty(ExtName))
+        {
+            return;
+        }
+
+        var extensions = ExtensionManager.Extensions
+            .Where(x => x.Key != "MetaExtension")
+            .ToList();
+
+        if (!Blog.CurrentInstance.IsPrimary)
+        {
+            extensions = extensions
+                .Where(x => x.Value.SubBlogEnabled == true)
+                .ToList();
+        }
+
+        extensions.Sort((e1, e2) =>
+            e1.Value.Priority == e2.Value.Priority
+                ? string.CompareOrdinal(e1.Key, e2.Key)
+                : e1.Value.Priority.CompareTo(e2.Value.Priority));
+
+        var manExtensions = new List<ManagedExtension>();
+        foreach (var ext in extensions)
+        {
+            var oExt = ExtensionManager.GetExtension(ext.Key);
+            manExtensions.Add(oExt);
+        }
+
+        var extension = manExtensions.FirstOrDefault(x => x.Name == ExtName);
+
+        if (extension != null && extension.BlogSettings.Count > 0)
+        {
+            visibleSettings = extension.BlogSettings
+                .Where(s => !string.IsNullOrEmpty(s.Name) && !s.Hidden)
+                .ToList();
+        }
+    }
+}

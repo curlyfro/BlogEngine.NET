@@ -1,0 +1,21 @@
+<div id="postnavigation">
+    @if (!string.IsNullOrEmpty(NextPostUrl))
+    {
+        <a href="@NextPostUrl" class="nav-next">@NextPostTitle</a>
+    }
+    @if (!string.IsNullOrEmpty(NextPostUrl) && !string.IsNullOrEmpty(PreviousPostUrl))
+    {
+        <text> | </text>
+    }
+    @if (!string.IsNullOrEmpty(PreviousPostUrl))
+    {
+        <a href="@PreviousPostUrl" class="nav-prev">@PreviousPostTitle</a>
+    }
+</div>
+
+@code {
+    [Parameter] public string NextPostUrl { get; set; } = "";
+    [Parameter] public string NextPostTitle { get; set; } = "";
+    [Parameter] public string PreviousPostUrl { get; set; } = "";
+    [Parameter] public string PreviousPostTitle { get; set; } = "";
+}

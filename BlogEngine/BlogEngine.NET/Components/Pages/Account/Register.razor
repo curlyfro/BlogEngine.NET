@@ -1,0 +1,182 @@
+@page "/Account/register"
+@rendermode InteractiveServer
+@using BlogEngine.Core
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@using System.Security.Claims
+@inject NavigationManager Navigation
+@inject IHttpContextAccessor HttpContextAccessor
+@inject IJSRuntime JSRuntime
+
+<!-- [PORT-TODO: Replace Membership/Roles API with ASP.NET Core Identity UserManager/RoleManager. The code below uses placeholder service interfaces that must be implemented.] -->
+
+<h1 class="account-title">@createAccountLabel</h1>
+
+@if (!string.IsNullOrEmpty(statusMessage))
+{
+    <div class="alert alert-warning">@statusMessage</div>
+}
+
+<div class="account-body">
+    <EditForm Model="@model" OnValidSubmit="HandleRegister" FormName="registerForm">
+        <DataAnnotationsValidator />
+
+        <div class="form-group first-child">
+            <label class="label-up" for="UserName">@userNameLabel:</label>
+            <div class="boxRound">
+                <InputText id="UserName" class="textEntry form-control" @bind-Value="model.UserName" />
+            </div>
+            <ValidationMessage For="@(() => model.UserName)" />
+        </div>
+
+        <div class="form-group">
+            <label class="label-up" for="Email">@emailLabel:</label>
+            <div class="boxRound">
+                <InputText id="Email" class="textEntry form-control" @bind-Value="model.Email" />
+            </div>
+            <ValidationMessage For="@(() => model.Email)" />
+        </div>
+
+        <div class="form-group">
+            <label class="label-up" for="Password">@passwordLabel</label>
+            <div class="boxRound">
+                <InputText id="Password" type="password" class="passwordEntry form-control" @bind-Value="model.Password" />
+            </div>
+            <ValidationMessage For="@(() => model.Password)" />
+        </div>
+
+        <div class="form-group">
+            <label class="label-up" for="ConfirmPassword">@confirmPasswordLabel:</label>
+            <div class="boxRound">
+                <InputText id="ConfirmPassword" type="password" class="passwordEntry form-control" @bind-Value="model.ConfirmPassword" />
+            </div>
+            <ValidationMessage For="@(() => model.ConfirmPassword)" />
+        </div>
+
+        <!-- [PORT-TODO: Integrate reCAPTCHA validation — replace blog:RecaptchaControl with a Blazor-compatible reCAPTCHA component or JS interop solution] -->
+
+        <div class="btn-wrapper text-center">
+            <button type="submit" class="btn btn-success btn-block">@createUserLabel</button>
+        </div>
+    </EditForm>
+</div>
+
+<hr />
+
+<div class="account-body text-center text-uppercase">
+    @alreadyHaveAccountLabel
+    <NavLink href="Account/login">@loginNowLabel</NavLink>
+</div>
+
+@code {
+    private RegisterModel model = new();
+    private string statusMessage = string.Empty;
+
+    // [PORT-TODO: Replace these placeholder labels with IStringLocalizer<T> pattern for localization]
+    private string createAccountLabel = "Create Account";
+    private string userNameLabel = "User Name";
+    private string emailLabel = "Email";
+    private string passwordLabel = "Password (minimum 7 characters)";
+    private string confirmPasswordLabel = "Confirm Password";
+    private string createUserLabel = "Create User";
+    private string alreadyHaveAccountLabel = "Already have an account?";
+    private string loginNowLabel = "Login Now";
+
+    protected override void OnInitialized()
+    {
+        // If blog creation on self-registration is enabled and this is the primary blog, redirect
+        if (BlogSettings.Instance.CreateBlogOnSelfRegistration && Blog.CurrentInstance.IsPrimary)
+        {
+            Navigation.NavigateTo("/Account/create-blog");
+            return;
+        }
+
+        // If self-registration is not enabled, redirect to login
+        if (!BlogSettings.Instance.EnableSelfRegistration)
+        {
+            Navigation.NavigateTo("/Account/login");
+            return;
+        }
+    }
+
+    private async Task HandleRegister()
+    {
+        statusMessage = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(model.UserName) ||
+            string.IsNullOrWhiteSpace(model.Email) ||
+            string.IsNullOrWhiteSpace(model.Password))
+        {
+            statusMessage = "All fields are required.";
+            return;
+        }
+
+        if (model.Password != model.ConfirmPassword)
+        {
+            statusMessage = "Passwords do not match.";
+            return;
+        }
+
+        // [PORT-TODO: Replace Membership.GetUser / Membership.GetUserNameByEmail with ASP.NET Core Identity UserManager checks]
+        // [PORT-TODO: Validate reCAPTCHA here]
+
+        // [PORT-TODO: Replace Membership.CreateUser with UserManager.CreateAsync]
+        // Placeholder: attempt to create the user via ASP.NET Core Identity
+        try
+        {
+            // [PORT-TODO: Implement user creation logic with ASP.NET Core Identity]
+            // Example:
+            // var user = new ApplicationUser { UserName = model.UserName, Email = model.Email };
+            // var result = await UserManager.CreateAsync(user, model.Password);
+            // if (!result.Succeeded) { statusMessage = string.Join(", ", result.Errors.Select(e => e.Description)); return; }
+
+            // Assign initial role if configured
+            if (!string.IsNullOrEmpty(BlogSettings.Instance.SelfRegistrationInitialRole))
+            {
+                // [PORT-TODO: Use RoleManager/UserManager to assign role]
+                // await UserManager.AddToRoleAsync(user, BlogSettings.Instance.SelfRegistrationInitialRole);
+            }
+
+            // Sign in the user with cookie authentication
+            // [PORT-TODO: Sign in user using SignInManager or HttpContext.SignInAsync]
+            // var claims = new List<Claim> { new Claim(ClaimTypes.Name, model.UserName) };
+            // var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+            // var principal = new ClaimsPrincipal(identity);
+            // await HttpContextAccessor.HttpContext!.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
+
+            // Redirect to return URL or home
+            var returnUrl = GetReturnUrl();
+            Navigation.NavigateTo(returnUrl ?? "/", forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            statusMessage = $"Registration failed: {ex.Message}";
+        }
+    }
+
+    private string? GetReturnUrl()
+    {
+        var uri = new Uri(Navigation.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        return query["ReturnUrl"];
+    }
+
+    private class RegisterModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "User name is required.")]
+        public string UserName { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Email is required.")]
+        [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "Invalid email address.")]
+        public string Email { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Password is required.")]
+        [System.ComponentModel.DataAnnotations.MinLength(7, ErrorMessage = "Password must be at least 7 characters.")]
+        public string Password { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Please confirm your password.")]
+        [System.ComponentModel.DataAnnotations.Compare("Password", ErrorMessage = "Passwords do not match.")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+    }
+}

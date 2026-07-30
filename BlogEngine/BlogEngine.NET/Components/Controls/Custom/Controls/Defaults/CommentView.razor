@@ -1,0 +1,18 @@
+@using BlogEngine.Core
+
+<div>
+    <h4>By @Comment?.Author at @Comment?.DateCreated</h4>
+    <p>@Text</p>
+</div>
+
+@code {
+    /// <summary>
+    /// The comment to display.
+    /// </summary>
+    [Parameter] public Comment? Comment { get; set; }
+
+    /// <summary>
+    /// The rendered/sanitized text of the comment body.
+    /// </summary>
+    [Parameter] public string Text { get; set; } = "";
+}

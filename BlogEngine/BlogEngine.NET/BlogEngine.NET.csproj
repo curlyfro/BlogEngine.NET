@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <RootNamespace>BlogEngine.NET</RootNamespace>
+    <AssemblyName>BlogEngine.NET</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Custom/Themes/RazorHost/site.master.designer.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Exclude widget cshtml files from Razor compilation - rendered at runtime by BlogEngine widget framework -->
+    <Content Remove="Custom/Widgets/**/*.cshtml" />
+    <None Include="Custom/Widgets/**/*.cshtml" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Update="App_GlobalResources/labels.resx">
+      <LogicalName>Resources.labels.resources</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BlogEngine.Core\BlogEngine.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.SystemWebAdapters" Version="2.3.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="SharpZipLib" Version="1.4.2" />
+  </ItemGroup>
+</Project>

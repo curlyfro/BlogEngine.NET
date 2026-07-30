@@ -1,0 +1,98 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager NavigationManager
+
+<ul class="toprounded">
+    @foreach (var item in _menuItems)
+    {
+        <li>
+            <a href="@item.Url"><span>@item.Text</span></a>
+        </li>
+    }
+</ul>
+
+@code {
+    /// <summary>
+    /// Optional list of menu items to display. If not provided, default admin menu items
+    /// are built based on the authenticated user's role.
+    /// </summary>
+    [Parameter] public List<MenuItem>? Items { get; set; }
+
+    /// <summary>
+    /// The relative web root for constructing URLs (e.g. "/").
+    /// </summary>
+    [Parameter] public string RelativeWebRoot { get; set; } = "/";
+
+    // <!-- [PORT-TODO: The original control reads from SiteMap provider "SecuritySiteMap" which has no ASP.NET Core equivalent. Menu items should be configured via a service or passed as a parameter.] -->
+
+    private List<MenuItem> _menuItems = new();
+    private bool _isAuthenticated;
+    private bool _isAdministrator;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        _isAuthenticated = user.Identity?.IsAuthenticated ?? false;
+        _isAdministrator = user.IsInRole("Administrators");
+
+        if (Items != null && Items.Count > 0)
+        {
+            _menuItems = Items;
+        }
+        else
+        {
+            BindMenu();
+        }
+    }
+
+    private void BindMenu()
+    {
+        // <!-- [PORT-TODO: Original used SiteMap provider "SecuritySiteMap" to enumerate admin nodes. Replace with a configured menu source (e.g. IOptions<AdminMenuOptions> or a navigation service). Below are the static fallback links for the admin SPA.] -->
+
+        if (_isAuthenticated)
+        {
+            if (_isAdministrator)
+            {
+                AddItem("Dashboard", $"{RelativeWebRoot}admin/#/dashboard");
+                AddItem("Posts", $"{RelativeWebRoot}admin/#/posts");
+                AddItem("Pages", $"{RelativeWebRoot}admin/#/pages");
+                AddItem("Categories", $"{RelativeWebRoot}admin/#/categories");
+                AddItem("Tags", $"{RelativeWebRoot}admin/#/tags");
+                AddItem("Comments", $"{RelativeWebRoot}admin/#/comments");
+                AddItem("Users", $"{RelativeWebRoot}admin/#/security/users");
+                AddItem("Roles", $"{RelativeWebRoot}admin/#/security/roles");
+                AddItem("Blogs", $"{RelativeWebRoot}admin/#/blogs");
+                AddItem("Settings", $"{RelativeWebRoot}admin/#/settings");
+            }
+            else
+            {
+                AddItem("Dashboard", $"{RelativeWebRoot}admin/#/dashboard");
+                AddItem("Posts", $"{RelativeWebRoot}admin/#/posts");
+                AddItem("Pages", $"{RelativeWebRoot}admin/#/pages");
+                AddItem("Comments", $"{RelativeWebRoot}admin/#/comments");
+            }
+
+            AddItem("My Profile", $"{RelativeWebRoot}admin/#/security/profile");
+            // <!-- [PORT-TODO: Original linked to Account/change-password.aspx — replace with the ported change-password page route.] -->
+            AddItem("Change Password", $"{RelativeWebRoot}Account/change-password");
+        }
+    }
+
+    /// <summary>
+    /// Adds a menu item to the internal list.
+    /// </summary>
+    public void AddItem(string text, string url)
+    {
+        _menuItems.Add(new MenuItem { Text = text, Url = url });
+    }
+
+    /// <summary>
+    /// Represents a single menu entry.
+    /// </summary>
+    public class MenuItem
+    {
+        public string Text { get; set; } = "";
+        public string Url { get; set; } = "";
+    }
+}

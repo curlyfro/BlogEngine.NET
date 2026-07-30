@@ -1,0 +1,271 @@
+@page "/"
+@page "/default"
+@page "/category/{CategoryId:guid}"
+@page "/author/{AuthorName}"
+@rendermode InteractiveServer
+
+@using System.Globalization
+@using System.Text.RegularExpressions
+@using System.Xml
+@using BlogEngine.Core
+
+@inject NavigationManager Navigation
+@inject IHttpContextAccessor HttpContextAccessor
+
+<div id="divError">
+    @if (!string.IsNullOrEmpty(errorHtml))
+    {
+        @((MarkupString)errorHtml)
+    }
+</div>
+
+@if (showPostList)
+{
+    <!-- [PORT-TODO: Replace with ported PostList Blazor component once available] -->
+    <PostList ContentBy="@contentBy" Posts="@posts" />
+}
+
+@if (showCalendar)
+{
+    <!-- [PORT-TODO: Replace with ported PostCalendar Blazor component once available - was hidden by default, shown only for ?calendar query] -->
+    <PostCalendar ShowPostTitles="true"
+                  CssClass="calendar"
+                  Width="100%" />
+}
+
+@code {
+    [Parameter]
+    public Guid? CategoryId { get; set; }
+
+    [Parameter]
+    public string? AuthorName { get; set; }
+
+    [SupplyParameterFromQuery(Name = "tag")]
+    public string? Tag { get; set; }
+
+    [SupplyParameterFromQuery(Name = "year")]
+    public string? Year { get; set; }
+
+    [SupplyParameterFromQuery(Name = "month")]
+    public string? Month { get; set; }
+
+    [SupplyParameterFromQuery(Name = "date")]
+    public string? DateParam { get; set; }
+
+    [SupplyParameterFromQuery(Name = "calendar")]
+    public string? CalendarParam { get; set; }
+
+    [SupplyParameterFromQuery(Name = "apml")]
+    public string? ApmlParam { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    public string? PageParam { get; set; }
+
+    [SupplyParameterFromQuery(Name = "id")]
+    public string? IdParam { get; set; }
+
+    [SupplyParameterFromQuery(Name = "name")]
+    public string? NameParam { get; set; }
+
+    private string errorHtml = string.Empty;
+    private string pageTitle = string.Empty;
+    private bool showPostList = true;
+    private bool showCalendar = false;
+    private ServingContentBy contentBy = ServingContentBy.AllContent;
+    private List<IPublishable> posts = new();
+
+    private static readonly Regex YEAR_MONTH = new Regex("/([0-9]{4})/([0-1][0-9])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex YEAR_MONTH_DAY = new Regex("/([0-9]{4})/([0-1][0-9])/([0-3][0-9])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    protected override void OnInitialized()
+    {
+        var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
+        var rawUrl = uri.PathAndQuery.ToLowerInvariant();
+
+        // Handle old URL format redirects: ?year=... → /year/month/default
+        if (!string.IsNullOrEmpty(Year) && rawUrl.Contains("year="))
+        {
+            Redirect();
+            return;
+        }
+
+        // Determine what content to display
+        if (rawUrl.Contains("/category/") || CategoryId.HasValue)
+        {
+            DisplayCategories();
+        }
+        else if (rawUrl.Contains("/author/") || !string.IsNullOrEmpty(AuthorName))
+        {
+            DisplayAuthors();
+        }
+        else if (!string.IsNullOrEmpty(Tag))
+        {
+            DisplayTags();
+        }
+        else if (!string.IsNullOrEmpty(Year) || !string.IsNullOrEmpty(DateParam) || !string.IsNullOrEmpty(CalendarParam))
+        {
+            DisplayDateRange();
+        }
+        else if (!string.IsNullOrEmpty(ApmlParam))
+        {
+            DisplayApmlFiltering();
+        }
+        else
+        {
+            // Default home page
+            if (!BlogSettings.Instance.UseBlogNameInPageTitles)
+                pageTitle = BlogSettings.Instance.Name + " | ";
+
+            if (!string.IsNullOrEmpty(BlogSettings.Instance.Description))
+                pageTitle += System.Net.WebUtility.HtmlEncode(BlogSettings.Instance.Description);
+        }
+    }
+
+    private void Redirect()
+    {
+        string page = string.IsNullOrEmpty(PageParam) ? string.Empty : "?page=" + PageParam;
+        string? rewrite = null;
+
+        if (!string.IsNullOrEmpty(DateParam))
+        {
+            DateTime dateParsed = DateTime.Parse(DateParam);
+            rewrite = Utils.RelativeWebRoot + dateParsed.Year + "/" + dateParsed.Month + "/" + dateParsed.Day + "/default";
+        }
+        else if (!string.IsNullOrEmpty(Year) && !string.IsNullOrEmpty(Month))
+        {
+            rewrite = Utils.RelativeWebRoot + Year + "/" + Month + "/default";
+        }
+        else if (!string.IsNullOrEmpty(Year))
+        {
+            rewrite = Utils.RelativeWebRoot + Year + "/default";
+        }
+
+        if (rewrite != null)
+        {
+            Navigation.NavigateTo(rewrite + page, forceLoad: true);
+        }
+    }
+
+    private void DisplayCategories()
+    {
+        var categoryIdStr = IdParam;
+        if (!string.IsNullOrEmpty(categoryIdStr) && Guid.TryParse(categoryIdStr, out Guid categoryId))
+        {
+            contentBy = ServingContentBy.Category;
+            Category category = Category.GetCategory(categoryId, Blog.CurrentInstance.IsSiteAggregation);
+            posts = Post.GetPostsByCategory(category).ConvertAll(new Converter<Post, IPublishable>(p => p as IPublishable));
+            pageTitle = category.Title;
+        }
+        else if (CategoryId.HasValue)
+        {
+            contentBy = ServingContentBy.Category;
+            Category category = Category.GetCategory(CategoryId.Value, Blog.CurrentInstance.IsSiteAggregation);
+            posts = Post.GetPostsByCategory(category).ConvertAll(new Converter<Post, IPublishable>(p => p as IPublishable));
+            pageTitle = category.Title;
+        }
+    }
+
+    private void DisplayAuthors()
+    {
+        var author = AuthorName ?? NameParam;
+        if (!string.IsNullOrEmpty(author))
+        {
+            author = Uri.UnescapeDataString(author);
+            contentBy = ServingContentBy.Author;
+            posts = Post.GetPostsByAuthor(author).ConvertAll(new Converter<Post, IPublishable>(p => p as IPublishable));
+            pageTitle = Resources.labels.AllPostsBy + " " + System.Net.WebUtility.HtmlEncode(author);
+        }
+    }
+
+    private void DisplayTags()
+    {
+        if (!string.IsNullOrEmpty(Tag))
+        {
+            var tag = Tag.StartsWith("/") ? Tag.Substring(1) : Tag;
+            contentBy = ServingContentBy.Tag;
+            posts = Post.GetPostsByTag(tag).ConvertAll(new Converter<Post, IPublishable>(p => p as IPublishable));
+            pageTitle = string.Format("{0} '{1}'", Resources.labels.AllPostsTagged, tag);
+        }
+    }
+
+    private void DisplayDateRange()
+    {
+        if (!string.IsNullOrEmpty(Year) && !string.IsNullOrEmpty(Month))
+        {
+            DateTime dateFrom = DateTime.Parse(Year + "-" + Month + "-01", CultureInfo.InvariantCulture);
+            DateTime dateTo = dateFrom.AddMonths(1).AddMilliseconds(-1);
+            contentBy = ServingContentBy.DateRange;
+            posts = Post.GetPostsByDate(dateFrom, dateTo).ConvertAll(new Converter<Post, IPublishable>(p => p as IPublishable));
+            pageTitle = dateFrom.ToString("MMMM yyyy");
+        }
+        else if (!string.IsNullOrEmpty(Year))
+        {
+            DateTime dateFrom = DateTime.Parse(Year + "-01-01", CultureInfo.InvariantCulture);
+            DateTime dateTo = dateFrom.AddYears(1).AddMilliseconds(-1);
+            contentBy = ServingContentBy.DateRange;
+            posts = Post.GetPostsByDate(dateFrom, dateTo).ConvertAll(new Converter<Post, IPublishable>(p => p as IPublishable));
+            pageTitle = dateFrom.ToString("yyyy");
+        }
+        else if (!string.IsNullOrEmpty(DateParam) && DateParam.Length == 10)
+        {
+            DateTime date = DateTime.Parse(DateParam, CultureInfo.InvariantCulture);
+            contentBy = ServingContentBy.DateRange;
+            posts = Post.GetPostsByDate(date, date).ConvertAll(new Converter<Post, IPublishable>(p => p as IPublishable));
+            pageTitle = date.ToString("MMMM d. yyyy");
+        }
+        else if (!string.IsNullOrEmpty(CalendarParam))
+        {
+            showCalendar = true;
+            showPostList = false;
+            pageTitle = Resources.labels.calendar;
+        }
+    }
+
+    private void DisplayApmlFiltering()
+    {
+        if (Uri.TryCreate(ApmlParam, UriKind.Absolute, out Uri? url))
+        {
+            pageTitle = Resources.labels.apmlFilteredList;
+            try
+            {
+                Dictionary<Uri, XmlDocument> docs = Utils.FindSemanticDocuments(url, "apml");
+                if (docs.Count > 0)
+                {
+                    foreach (Uri key in docs.Keys)
+                    {
+                        contentBy = ServingContentBy.Apml;
+                        posts = BlogEngine.Core.Search.ApmlMatches(docs[key], 30).FindAll(p => p is Post);
+                        posts.Sort((ip1, ip2) => ip2.DateCreated.CompareTo(ip1.DateCreated));
+                        pageTitle += Resources.labels.per + System.Net.WebUtility.HtmlEncode(key.Host);
+                        break;
+                    }
+                }
+                else
+                {
+                    errorHtml = "<h1 style=\"text-align:center\">" + Resources.labels.apmlNotFoundDesc + "</h1><br /><br />";
+                    pageTitle = Resources.labels.apmlNotFound;
+                }
+            }
+            catch (NotSupportedException)
+            {
+                errorHtml = "<h1 style=\"text-align:center\">" + Resources.labels.apmlNoInfoWebsite + "</h1><br /><br />";
+                pageTitle = Resources.labels.apmlNotFound;
+            }
+            catch (System.Net.WebException)
+            {
+                errorHtml = "<h1 style=\"text-align:center\">" + Resources.labels.apmlNoConnWebsite + "</h1><br /><br />";
+                pageTitle = Resources.labels.apmlAddrInvalid;
+            }
+            catch (XmlException)
+            {
+                errorHtml = "<h1 style=\"text-align:center\">" + Resources.labels.apmlInvalidXml + "</h1><br /><br />";
+                pageTitle = Resources.labels.apmlDocErr;
+            }
+        }
+        else
+        {
+            errorHtml = "<h1 style=\"text-align:center\">" + Resources.labels.apmlInvalidUrl + "</h1><br /><br />";
+            pageTitle = Resources.labels.apmlNotFound;
+        }
+    }
+}

@@ -1,0 +1,30 @@
+@using BlogEngine.Core
+
+@if (Posts != null && Posts.Any())
+{
+    <div class="related-posts">
+        <h4>Related Posts</h4>
+        <ul>
+            @foreach (var post in Posts)
+            {
+                <li>
+                    <a href="@post.RelativeOrAbsoluteLink">@post.Title</a>
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    /// <summary>
+    /// The list of related posts to display.
+    /// </summary>
+    [Parameter] public IEnumerable<Post> Posts { get; set; } = Enumerable.Empty<Post>();
+
+    /// <summary>
+    /// Maximum number of related posts to display.
+    /// </summary>
+    [Parameter] public int MaxPosts { get; set; } = 5;
+
+    // [PORT-TODO: The original control used RazorHelpers.ParseRazor to render a theme-specific RelatedPosts.cshtml template via RelatedPostsBase. If theme-specific rendering is needed, inject a theming service or use a RenderFragment parameter to allow customization.]
+}

@@ -1,0 +1,97 @@
+@using BlogEngine.Core
+
+<article class="post" id="post@(Index)">
+    <header class="post-header">
+        <h2 class="post-title">
+            <a href="@Post.RelativeOrAbsoluteLink">@System.Net.WebUtility.HtmlEncode(Post.Title)</a>
+        </h2>
+        <div class="post-info clearfix">
+            <span class="post-date">@Post.DateCreated.ToString("dd MMMM yyyy")</span>
+            <span class="post-author">
+                <a href="@(Utils.AbsoluteWebRoot + "author/" + Utils.RemoveIllegalCharacters(Post.Author + BlogConfig.FileExtension))">
+                    @(Post.AuthorProfile != null ? Utils.RemoveIllegalCharacters(Post.AuthorProfile.DisplayName) : Utils.RemoveIllegalCharacters(Post.Author))
+                </a>
+            </span>
+            <span class="post-category">@((MarkupString)CategoryLinks(", "))</span>
+        </div>
+    </header>
+    <section class="post-body text">
+        @BodyContent
+    </section>
+    @if (Location == ServingLocation.SinglePost)
+    {
+        <footer class="post-footer">
+            <div class="post-tags">
+                <!-- [PORT-TODO: Replace Resources.labels.tags with IStringLocalizer injection] -->
+                Tags : @((MarkupString)TagLinks(", "))
+            </div>
+            <div class="post-rating">
+                @((MarkupString)Rating)
+            </div>
+            <div class="post-adminlinks">@((MarkupString)AdminLinks)</div>
+        </footer>
+    }
+</article>
+
+@code {
+    /// <summary>
+    /// The blog post to display.
+    /// </summary>
+    [Parameter] public Post Post { get; set; } = default!;
+
+    /// <summary>
+    /// The index of the post in the list (used for element IDs).
+    /// </summary>
+    [Parameter] public int Index { get; set; }
+
+    /// <summary>
+    /// The serving location (e.g. SinglePost, PostList).
+    /// </summary>
+    [Parameter] public ServingLocation Location { get; set; }
+
+    /// <summary>
+    /// The rendered body content of the post (raw HTML).
+    /// </summary>
+    [Parameter] public RenderFragment? BodyContent { get; set; }
+
+    // [PORT-TODO: CategoryLinks, TagLinks, Rating, AdminLinks were provided by PostViewBase. 
+    //  These helper methods need to be reimplemented or injected as a service.]
+
+    private string CategoryLinks(string separator)
+    {
+        if (Post.Categories == null || Post.Categories.Count == 0)
+            return string.Empty;
+
+        var links = Post.Categories.Select(c =>
+            $"<a href=\"{Utils.AbsoluteWebRoot}category/{Utils.RemoveIllegalCharacters(c.Title)}{BlogConfig.FileExtension}\">{c.Title}</a>");
+        return string.Join(separator, links);
+    }
+
+    private string TagLinks(string separator)
+    {
+        if (Post.Tags == null || Post.Tags.Count == 0)
+            return string.Empty;
+
+        var links = Post.Tags.Select(t =>
+            $"<a href=\"{Utils.AbsoluteWebRoot}?tag=/{Utils.RemoveIllegalCharacters(t)}\">{t}</a>");
+        return string.Join(separator, links);
+    }
+
+    private string Rating
+    {
+        get
+        {
+            // [PORT-TODO: Implement rating display logic from PostViewBase]
+            return string.Empty;
+        }
+    }
+
+    private string AdminLinks
+    {
+        get
+        {
+            // [PORT-TODO: Implement admin links (edit/delete) from PostViewBase]
+            return string.Empty;
+        }
+    }
+}

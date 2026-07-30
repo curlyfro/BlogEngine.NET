@@ -1,0 +1,47 @@
+@using BlogEngine.Core
+
+<!-- [PORT-TODO: This component originally used RazorHelpers.ParseRazor to load a theme-specific
+     WidgetContainer.cshtml template and split it around a body marker placeholder. In Blazor,
+     consider implementing a theme-aware container service or using cascading values for theming.
+     For now, the component renders the WidgetBody wrapped in a simple container div.] -->
+
+<div class="widget-container">
+    @BeforeContainerBody
+    @if (WidgetBody != null)
+    {
+        @WidgetBody
+    }
+    @AfterContainerBody
+</div>
+
+@code {
+    /// <summary>
+    /// Content to render before the widget body. In the legacy control, this was
+    /// populated by parsing a theme-specific WidgetContainer.cshtml template.
+    /// </summary>
+    [Parameter] public RenderFragment? BeforeContainerBody { get; set; }
+
+    /// <summary>
+    /// The widget body content (replaces the phWidgetBody placeholder).
+    /// </summary>
+    [Parameter] public RenderFragment? WidgetBody { get; set; }
+
+    /// <summary>
+    /// Content to render after the widget body. In the legacy control, this was
+    /// populated by parsing a theme-specific WidgetContainer.cshtml template.
+    /// </summary>
+    [Parameter] public RenderFragment? AfterContainerBody { get; set; }
+
+    /// <summary>
+    /// The theme name used to locate the container template.
+    /// </summary>
+    [Parameter] public string Theme { get; set; } = "";
+
+    // [PORT-TODO: Re-implement theme-based container template loading.
+    // The legacy code called RazorHelpers.ParseRazor with a virtual path like
+    // ~/Custom/Themes/{Theme}/WidgetContainer.cshtml and split the result around
+    // RazorHelpers.WIDGET_CONTAINER_BODY_MARKER. Consider implementing an
+    // IWidgetContainerTemplateService that loads and parses the theme template,
+    // then passes the before/after markup as MarkupString parameters or
+    // RenderFragments from the parent component.]
+}

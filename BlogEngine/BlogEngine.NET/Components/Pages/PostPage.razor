@@ -1,0 +1,237 @@
+@page "/post"
+@rendermode InteractiveServer
+@using BlogEngine.Core
+@inject NavigationManager Navigation
+@inject IHttpContextAccessor HttpContextAccessor
+
+@if (showCommentNotificationUnsubscription)
+{
+    <div id="commentNotificationUnsubscription">
+        <h1><!-- [PORT-TODO: replace with IStringLocalizer<T> for labels.commentNotificationUnsubscriptionHeader] --></h1>
+        <div><!-- [PORT-TODO: replace with IStringLocalizer<T> for labels.commentNotificationUnsubscriptionText] --></div>
+    </div>
+}
+
+@if (showPostNavigation)
+{
+    <!-- [PORT-TODO: render post navigation component (prev/next links) — was loaded dynamically from theme PostNavigation.ascx] -->
+    @if (prevPost != null && !prevPost.Deleted)
+    {
+        <a href="@prevPost.RelativeLink">&laquo; @prevPost.Title</a>
+    }
+    @if (nextPost != null && !nextPost.Deleted)
+    {
+        <a href="@nextPost.RelativeLink">@nextPost.Title &raquo;</a>
+    }
+}
+
+@if (CurrentPost != null)
+{
+    <!-- [PORT-TODO: render PostView component — was loaded dynamically from theme PostView.ascx. Replace with a Blazor PostView component that receives the Post parameter.] -->
+    <article id="@CurrentPost.Id.ToString().Replace("-", string.Empty)">
+        <h2>@CurrentPost.Title</h2>
+        @((MarkupString)CurrentPost.Content)
+    </article>
+}
+
+@if (showRelatedPosts && CurrentPost != null)
+{
+    <!-- [PORT-TODO: render RelatedPosts Blazor component — was loaded dynamically from theme RelatedPosts.ascx] -->
+}
+
+@if (showRdf && CurrentPost != null)
+{
+    <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:trackback="http://madskills.com/public/xml/rss/module/trackback/">
+        <rdf:Description rdf:about="@CurrentPost.AbsoluteLink" dc:identifier="@CurrentPost.AbsoluteLink" dc:title="@CurrentPost.Title" trackback:ping="@CurrentPost.TrackbackLink" />
+    </rdf:RDF>
+}
+
+@if (ShowBlogengineComments && CurrentPost != null)
+{
+    <!-- [PORT-TODO: render CommentList Blazor component with Post parameter] -->
+}
+
+@if (ShowDisqusComments && CurrentPost != null)
+{
+    <div id="comment" class="comment-form well-global">
+        <div id="disqus_thread" class="form-horizontal"></div>
+    </div>
+    <script suppress-error="BL9992">
+        var disqus_url = '@CurrentPost.PermaLink';
+        var disqus_developer = '@(BlogSettings.Instance.DisqusDevMode ? 1 : 0)';
+        (function() {
+            var dsq = document.createElement('script'); dsq.type = 'text/javascript'; dsq.async = true;
+            dsq.src = 'https://@(BlogSettings.Instance.DisqusWebsiteName).disqus.com/embed.js';
+            (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(dsq);
+        })();
+    </script>
+}
+
+@if (ShowFacebookComments && CurrentPost != null)
+{
+    <div id="comment" class="comment-form well-global">
+        <div class="form-horizontal">
+            <div class="fb-comments" data-href="@CurrentPost.PermaLink" data-version="v2.4" data-width="100%"></div>
+        </div>
+    </div>
+    <div id="fb-root"></div>
+    <script suppress-error="BL9992">
+        (function(d, s, id) {
+            var js, fjs = d.getElementsByTagName(s)[0];
+            if (d.getElementById(id)) return;
+            js = d.createElement(s); js.id = id;
+            js.src = "//connect.facebook.net/@(BlogSettings.Instance.FacebookLanguage)/sdk.js#xfbml=1&version=v2.4";
+            fjs.parentNode.insertBefore(js, fjs);
+        }(document, 'script', 'facebook-jssdk'));
+    </script>
+}
+
+@code {
+    private Post? CurrentPost;
+    private bool showCommentNotificationUnsubscription;
+    private bool showPostNavigation;
+    private bool showRelatedPosts;
+    private bool showRdf;
+    private Post? nextPost;
+    private Post? prevPost;
+
+    public static bool ShowBlogengineComments =>
+        BlogSettings.Instance.CommentProvider == BlogSettings.CommentsBy.BlogEngine;
+
+    public static bool ShowDisqusComments =>
+        BlogSettings.Instance.CommentProvider == BlogSettings.CommentsBy.Disqus;
+
+    public static bool ShowFacebookComments =>
+        BlogSettings.Instance.CommentProvider == BlogSettings.CommentsBy.Facebook;
+
+    protected override void OnInitialized()
+    {
+        // [PORT-TODO: replace Security.IsAuthorizedTo with ASP.NET Core authorization policy check]
+        if (!Security.IsAuthorizedTo(Rights.ViewPublicPosts))
+        {
+            Navigation.NavigateTo(Utils.RelativeWebRoot);
+            return;
+        }
+
+        var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+
+        bool shouldThrow404 = false;
+
+        if (query.TryGetValue("id", out var requestId) && !string.IsNullOrWhiteSpace(requestId))
+        {
+            if (Guid.TryParse(requestId, out Guid id))
+            {
+                var post = Post.ApplicablePosts.Find(p => p.Id == id);
+
+                if (post != null)
+                {
+                    if (!post.IsVisible)
+                    {
+                        Navigation.NavigateTo(Utils.RelativeWebRoot, forceLoad: true);
+                        return;
+                    }
+
+                    CurrentPost = post;
+
+                    // SEO redirect — if raw URL doesn't match the post's relative link
+                    var rawPath = uri.AbsolutePath;
+                    var postLink = post.RelativeLink?.ToString() ?? string.Empty;
+                    if (!string.Equals(rawPath, postLink, StringComparison.OrdinalIgnoreCase) && uri.Query.Contains("id="))
+                    {
+                        // Check for duplicate RelativeLinks
+                        var duplicates = Post.Posts.FindAll(p => 
+                            string.Equals(p.RelativeLink, post.RelativeLink, StringComparison.OrdinalIgnoreCase));
+                        if (duplicates.Count < 2)
+                        {
+                            // [PORT-TODO: 301 redirect — Blazor can't set status codes directly; handle via middleware or NavigateTo with forceLoad]
+                            Navigation.NavigateTo(postLink, forceLoad: true);
+                            return;
+                        }
+                    }
+
+                    var settings = BlogSettings.Instance;
+
+                    // Related posts
+                    if (settings.EnableRelatedPosts)
+                    {
+                        showRelatedPosts = true;
+                    }
+
+                    // RDF trackback
+                    showRdf = settings.EnableTrackBackReceive;
+
+                    // Navigation links
+                    if (settings.ShowPostNavigation)
+                    {
+                        nextPost = GetNextPost(CurrentPost);
+                        prevPost = GetPrevPost(CurrentPost);
+                        if ((nextPost != null && !nextPost.Deleted) || (prevPost != null && !prevPost.Deleted))
+                        {
+                            showPostNavigation = true;
+                        }
+                    }
+
+                    // Comment notification unsubscription
+                    if (query.TryGetValue("unsubscribe-email", out var unsubEmail) && !string.IsNullOrEmpty(unsubEmail))
+                    {
+                        if (CurrentPost.NotificationEmails.Contains(unsubEmail!))
+                        {
+                            CurrentPost.NotificationEmails.Remove(unsubEmail!);
+                            CurrentPost.Save();
+                            showCommentNotificationUnsubscription = true;
+                        }
+                    }
+
+                    // [PORT-TODO: set page title and meta tags (description, keywords, author) via HeadContent or a page title service]
+                }
+                else
+                {
+                    shouldThrow404 = true;
+                }
+            }
+            else
+            {
+                shouldThrow404 = true;
+            }
+        }
+        else
+        {
+            shouldThrow404 = true;
+        }
+
+        if (shouldThrow404)
+        {
+            // [PORT-TODO: return proper 404 status — consider using IHttpContextAccessor to set Response.StatusCode]
+            Navigation.NavigateTo(Utils.RelativeWebRoot + "error404", forceLoad: true);
+        }
+    }
+
+    /// <summary>
+    /// Gets the next post filtered for invisible posts.
+    /// </summary>
+    private Post? GetNextPost(Post post)
+    {
+        if (post.Next == null)
+            return null;
+
+        if (post.Next.IsVisible)
+            return post.Next;
+
+        return GetNextPost(post.Next);
+    }
+
+    /// <summary>
+    /// Gets the prev post filtered for invisible posts.
+    /// </summary>
+    private Post? GetPrevPost(Post post)
+    {
+        if (post.Previous == null)
+            return null;
+
+        if (post.Previous.IsVisible)
+            return post.Previous;
+
+        return GetPrevPost(post.Previous);
+    }
+}

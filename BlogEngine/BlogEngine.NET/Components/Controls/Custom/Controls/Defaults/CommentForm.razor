@@ -1,0 +1,57 @@
+@inject IJSRuntime JSRuntime
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Resources.labels> Localizer
+
+<div class="commentForm">
+    <h3 id="addcomment">@Localizer["addComment"]</h3>
+    <p>
+        <label for="txtName" class="lbl-user">@Localizer["name"]*</label>
+        <input type="text" class="txt-user" name="txtName" id="txtName" tabindex="2" @bind="Name" />
+    </p>
+    <p>
+        <label for="txtEmail" class="lbl-email">@Localizer["email"]*</label>
+        <input type="text" class="txt-email" id="txtEmail" tabindex="3" @bind="Email" />
+        <span id="gravatarmsg"></span>
+    </p>
+    <p>
+        <label for="txtWebsite" class="lbl-website">@Localizer["website"]</label>
+        <input type="text" class="txt-website" id="txtWebsite" tabindex="4" @bind="Website" />
+    </p>
+    <p>
+        <label for="txtContent" class="lbl-content">@Localizer["comment"]*</label>
+        <textarea class="txt-content" tabindex="7" id="txtContent" cols="50" rows="10" name="txtContent" @bind="Content"></textarea>
+    </p>
+    <p>
+        <input type="checkbox" id="cbNotify" class="cmnt-frm-notify" style="width: auto" tabindex="8" @bind="NotifyOnNewComments" />
+        <label for="cbNotify" style="width: auto; float: none; display: inline; padding-left: 5px">@Localizer["notifyOnNewComments"]</label>
+    </p>
+    <p>
+        <input type="button" id="btnSaveAjax" class="btn-save" style="margin-top: 10px" value="@Localizer["saveComment"]" @onclick="SubmitComment" tabindex="10" />
+    </p>
+</div>
+
+@code {
+    [Parameter] public string? PostId { get; set; }
+    [Parameter] public EventCallback<CommentSubmittedEventArgs> CommentSubmitted { get; set; }
+
+    private string Name { get; set; } = "";
+    private string Email { get; set; } = "";
+    private string Website { get; set; } = "";
+    private string Content { get; set; } = "";
+    private bool NotifyOnNewComments { get; set; }
+
+    private async Task SubmitComment()
+    {
+        // [PORT-TODO: The original control called BlogEngine.validateAndSubmitCommentForm() JS function.
+        // Replace with server-side validation and comment submission via BlogEngine.Core APIs.]
+        await JSRuntime.InvokeVoidAsync("BlogEngine.validateAndSubmitCommentForm");
+    }
+
+    public class CommentSubmittedEventArgs
+    {
+        public string Name { get; set; } = "";
+        public string Email { get; set; } = "";
+        public string Website { get; set; } = "";
+        public string Content { get; set; } = "";
+        public bool NotifyOnNewComments { get; set; }
+    }
+}

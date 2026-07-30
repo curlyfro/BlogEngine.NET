@@ -1,0 +1,25 @@
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@{
+    // Sign out using ASP.NET Core cookie authentication
+    await Context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+
+    // Redirect back to the homepage or return URL
+    var returnUrl = Context.Request.Query["ReturnUrl"].ToString();
+    if (string.IsNullOrEmpty(returnUrl))
+    {
+        Context.Response.Redirect(BlogEngine.Core.Utils.RelativeWebRoot);
+    }
+    else
+    {
+        // Only redirect to local URLs to prevent open-redirect attacks
+        if (Url.IsLocalUrl(returnUrl))
+        {
+            Context.Response.Redirect(returnUrl);
+        }
+        else
+        {
+            Context.Response.Redirect(BlogEngine.Core.Utils.RelativeWebRoot);
+        }
+    }
+}

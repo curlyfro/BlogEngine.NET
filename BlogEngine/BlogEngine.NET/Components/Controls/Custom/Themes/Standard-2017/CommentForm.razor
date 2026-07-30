@@ -1,0 +1,77 @@
+@using BlogEngine.Core
+@inject IJSRuntime JS
+
+<div class="comment-form well-global">
+    <h3 class="well-global-title" id="addcomment">@Labels.AddComment</h3>
+    <div class="form-group">
+        <input type="text" class="form-control" placeholder="@Labels.Name" name="txtName" id="txtName" />
+    </div>
+    <div class="form-group">
+        <input type="text" placeholder="@Labels.Email" class="form-control" id="txtEmail" />
+        <span id="gravatarmsg"></span>
+    </div>
+    @if (EnableWebsiteInComments)
+    {
+        <div class="form-group">
+            <input type="text" placeholder="@Labels.Website (optional)" class="form-control" id="txtWebsite" />
+        </div>
+    }
+    <div class="form-group" id="commentCompose">
+        <textarea class="form-control" id="txtContent" placeholder="@Labels.Comment" cols="50" rows="7" name="txtContent"></textarea>
+    </div>
+    @if (ShowLivePreview)
+    {
+        <div class="form-group comment-preview">
+            <label>@Labels.PreviewComment</label>
+            <div id="commentPreview">
+                <img src="@($"{RelativeWebRoot}Content/images/blog/ajax-loader.gif")" style="display: none" alt="Loading" />
+            </div>
+        </div>
+    }
+    <div id="commentCaptcha" class="form-group"></div>
+    <div class="form-group">
+        <label>
+            <input type="checkbox" id="cbNotify" />
+            @Labels.NotifyOnNewComments
+        </label>
+    </div>
+    <input type="button" id="btnSaveAjax" value="@Labels.SaveComment" class="btn btn-primary btn-block" @onclick="OnSaveComment" />
+</div>
+
+@code {
+    /// <summary>Whether to show the website field in comments.</summary>
+    [Parameter] public bool EnableWebsiteInComments { get; set; }
+
+    /// <summary>Whether to show a live preview of the comment.</summary>
+    [Parameter] public bool ShowLivePreview { get; set; }
+
+    /// <summary>The relative web root path for resolving static assets.</summary>
+    [Parameter] public string RelativeWebRoot { get; set; } = "/";
+
+    // [PORT-TODO: Replace static Resources.labels access with IStringLocalizer<T> injection once localization is wired up]
+    private static class Labels
+    {
+        // [PORT-TODO: Wire these to IStringLocalizer<CommentForm> for proper localization]
+        public static string AddComment => "Add comment";
+        public static string Name => "Name";
+        public static string Email => "Email";
+        public static string Website => "Website";
+        public static string Comment => "Comment";
+        public static string PreviewComment => "Preview comment";
+        public static string NotifyOnNewComments => "Notify me when new comments are added";
+        public static string SaveComment => "Save comment";
+    }
+
+    protected override void OnInitialized()
+    {
+        EnableWebsiteInComments = BlogSettings.Instance.EnableWebsiteInComments;
+        ShowLivePreview = BlogSettings.Instance.ShowLivePreview;
+        RelativeWebRoot = Utils.RelativeWebRoot;
+    }
+
+    private async Task OnSaveComment()
+    {
+        // [PORT-TODO: Migrate client-side BlogEngine.validateAndSubmitCommentForm() to Blazor form handling or JS interop]
+        await JS.InvokeVoidAsync("BlogEngine.validateAndSubmitCommentForm");
+    }
+}

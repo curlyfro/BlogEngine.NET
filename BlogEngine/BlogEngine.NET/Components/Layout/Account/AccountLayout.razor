@@ -1,0 +1,66 @@
+@inherits LayoutComponentBase
+@inject IJSRuntime JS
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Resources.labels> Localizer
+
+<div class="account">
+    <div class="account-header text-center">
+        <a href="https://blogengine.io/" target="_blank">
+            <img alt="BlogEngine.NET" src="Content/images/blog/logo.png" />
+        </a>
+    </div>
+    <div id="StatusBox">
+        @if (!string.IsNullOrEmpty(StatusMessage))
+        {
+            <div id="AdminStatus" class="@StatusClass">
+                @((MarkupString)StatusMessage)
+                <a href="javascript:void(0)" @onclick="HideStatus" style="width:20px;float:right">X</a>
+            </div>
+        }
+    </div>
+    <div class="account-box">
+        @Body
+    </div>
+</div>
+
+<!-- [PORT-TODO: secondary placeholder HeadContent — pages that need custom head content
+     (title, meta, stylesheets) should use <HeadContent>...</HeadContent> in the page itself.
+     The original master included Google Fonts (Roboto), account.css, jquery, and account.js
+     in the <head>. Move these to App.razor or load via IJSRuntime/HeadContent as needed.] -->
+
+@code {
+    private string? StatusMessage { get; set; }
+    private string? StatusClass { get; set; }
+
+    /// <summary>
+    /// Sets the status message displayed above the account box.
+    /// </summary>
+    public void SetStatus(string status, string msg)
+    {
+        StatusClass = status;
+        StatusMessage = System.Net.WebUtility.HtmlEncode(msg);
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Hides the status message.
+    /// </summary>
+    private void HideStatus()
+    {
+        StatusMessage = null;
+        StatusClass = null;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // [PORT-TODO: The original code-behind injected localized resource strings into JavaScript.
+            // Migrate to IStringLocalizer<T> and pass resources to JS via IJSRuntime if needed by account.js.
+            // Example resource keys: passwordIsRequried, emailIsRequired, emailIsInvalid, userNameIsRequired,
+            // newAndConfirmPasswordMismatch, confirmPasswordIsRequired, oldPasswordIsRequired,
+            // newPasswordIsRequired, passwordAndConfirmPasswordIsMatch, minPassLengthInChars]
+            await Task.CompletedTask;
+        }
+    }
+}

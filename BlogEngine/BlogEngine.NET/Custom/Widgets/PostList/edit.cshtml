@@ -1,0 +1,133 @@
+@using BlogEngine.NET.Custom.Widgets
+@using BlogEngine.Core
+@using Microsoft.AspNetCore.Http
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<IdentityUser> UserManager
+@{
+    var numberOfPosts = 10;
+    var selCategory = "All";
+    var selAuthor = "All";
+    var selOrder = "Published";
+    var showImg = false;
+    var showDesc = false;
+    var showDate = false;
+
+    var widgetId = Context.Request.Query["id"].ToString();
+    var settings = Common.GetSettings(widgetId);
+
+    var validationErrors = new Dictionary<string, string>();
+    var isPost = string.Equals(Context.Request.Method, "POST", StringComparison.OrdinalIgnoreCase);
+
+    if (isPost)
+    {
+        var form = Context.Request.Form;
+        var txtNumberOfPosts = form["txtNumberOfPosts"].ToString();
+
+        // Manual validation replacing WebPages Validation API
+        if (string.IsNullOrWhiteSpace(txtNumberOfPosts))
+        {
+            validationErrors["txtNumberOfPosts"] = "Field is required";
+        }
+        else if (!int.TryParse(txtNumberOfPosts, out _))
+        {
+            validationErrors["txtNumberOfPosts"] = "Field is numeric";
+        }
+
+        if (validationErrors.Count == 0)
+        {
+            settings["numberofposts"] = txtNumberOfPosts;
+            settings["cutegory"] = form["ddlCategories"].ToString();
+            settings["author"] = form["ddlAuthors"].ToString();
+            settings["sortorder"] = form["ddlSortBy"].ToString();
+            settings["showimg"] = form["cbShowImg"] == "on" ? "true" : "false";
+            settings["showdesc"] = form["cbShowDesc"] == "on" ? "true" : "false";
+            settings["showdate"] = form["cbShowDate"] == "on" ? "true" : "false";
+            Common.SaveSettings(settings, widgetId);
+            @:<script type="text/javascript">window.parent.toastr.success("Completed");</script>
+        }
+    }
+    if (settings != null && settings.Count > 0)
+    {
+        numberOfPosts = int.Parse(settings["numberofposts"]);
+        selCategory = settings["cutegory"];
+        selAuthor = settings["author"];
+        selOrder = settings["sortorder"];
+        showImg = settings["showimg"] == "true" ? true : false;
+        showDesc = settings["showdesc"] == "true" ? true : false;
+        showDate = settings["showdate"] == "true" ? true : false;
+    }
+
+    var catList = new List<SelectListItem>();
+    catList.Add(new SelectListItem { Text = "All", Selected = selCategory == "All" });
+    foreach (var cat in Category.Categories)
+    {
+        catList.Add(new SelectListItem { Text = cat.Title, Selected = cat.Title == selCategory });
+    }
+    var authorList = new List<SelectListItem>();
+    authorList.Add(new SelectListItem { Text = "All", Selected = selAuthor == "All" });
+    // [PORT-TODO: Replace Membership.GetAllUsers() with ASP.NET Core Identity UserManager. Adjust based on actual user store implementation.]
+    var authors = UserManager.Users.Select(u => u.UserName).ToList();
+    foreach (var author in authors)
+    {
+        authorList.Add(new SelectListItem { Text = author, Selected = author == selAuthor });
+    }
+    var orderList = new List<SelectListItem>
+    {
+      new SelectListItem{ Text = "Latest", Value="Published", Selected = selOrder == "Published" },
+      new SelectListItem{ Text = "Most commented", Value="Comments", Selected = selOrder == "Comments" },
+      new SelectListItem{ Text = "Alphabetical", Value="Alphabetical", Selected = selOrder == "Alphabetical" }
+    };
+
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <link rel="stylesheet" href="~/css/bootstrap.min.css">
+    <link rel="stylesheet" href="~/admin/themes/standard/css/styles.css">
+</head>
+<body class="widget-edit">
+    <form method="post">
+        <div class="form-group">
+            <!-- [PORT-TODO: Replace @Resources.labels references with IStringLocalizer<T> pattern for localization] -->
+            <label for="txtNumberOfPosts">@Resources.labels.numberOfPosts</label>
+            @Html.TextBox("txtNumberOfPosts", numberOfPosts, new { @class = "form-control" })
+            @if (validationErrors.ContainsKey("txtNumberOfPosts"))
+            {
+                <span class="field-validation-error">@validationErrors["txtNumberOfPosts"]</span>
+            }
+        </div>
+        <div class="form-group">
+            <label for="ddlCategories">@Resources.labels.category</label>
+            @Html.DropDownList("ddlCategories", catList, new { @class = "form-control" })
+        </div>
+        <div class="form-group">
+            <label for="ddlAuthors">@Resources.labels.author</label>
+            @Html.DropDownList("ddlAuthors", authorList, new { @class = "form-control" })
+        </div>
+        <div class="form-group">
+            <label for="ddlSortBy">@Resources.labels.sortOrder</label>
+            @Html.DropDownList("ddlSortBy", orderList, new { @class = "form-control" })
+        </div>
+        <div class="form-group">
+            <label>
+                @Html.CheckBox("cbShowImg", showImg) Display first image as thumbnail
+            </label>
+        </div>
+        <div class="form-group">
+            <label>
+                @Html.CheckBox("cbShowDesc", showDesc) Display post description
+            </label>
+        </div>
+        <div class="form-group">
+            <label>
+                @Html.CheckBox("cbShowDate", showDate) Display date published
+            </label>
+        </div>
+        <div>
+            <button type="submit" class="btn btn-success">
+                @Resources.labels.save
+            </button>
+        </div>
+    </form>
+</body>
+</html>

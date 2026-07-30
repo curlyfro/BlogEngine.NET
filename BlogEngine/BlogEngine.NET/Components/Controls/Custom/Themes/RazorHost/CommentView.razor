@@ -1,0 +1,74 @@
+@using BlogEngine.Core
+@using BlogEngine.Core.Web.Controls
+@using Microsoft.AspNetCore.Components
+
+<!-- [PORT-TODO: This control originally inherited from CommentViewBase and used RazorHelpers.ParseRazor
+     to load a themed CommentView.cshtml template, splitting it around a NESTED_COMMENTS_MARKER placeholder.
+     In Blazor, the theme-based Razor rendering pipeline (RazorHelpers.ParseRazor) does not exist.
+     This component now takes a Comment parameter and renders it directly.
+     Consider implementing a theming strategy using RenderFragment or a dedicated comment template component.] -->
+
+<div class="comment-view">
+    @BeforeSubCommentsContent
+
+    @if (SubComments != null && SubComments.Any())
+    {
+        <div class="sub-comments">
+            @foreach (var subComment in SubComments)
+            {
+                <CommentView Comment="@subComment"
+                             SubComments="@GetSubComments(subComment)"
+                             CommentTemplate="@CommentTemplate"
+                             BeforeSubCommentsContent="@BeforeSubCommentsContent"
+                             AfterSubCommentsContent="@AfterSubCommentsContent" />
+            }
+        </div>
+    }
+
+    @AfterSubCommentsContent
+</div>
+
+@code {
+    /// <summary>
+    /// The comment to render. Replaces the inherited CommentViewBase data.
+    /// </summary>
+    [Parameter] public Comment? Comment { get; set; }
+
+    /// <summary>
+    /// Nested sub-comments for this comment.
+    /// </summary>
+    [Parameter] public IEnumerable<Comment>? SubComments { get; set; }
+
+    /// <summary>
+    /// Optional render fragment for custom comment template rendering.
+    /// </summary>
+    // [PORT-TODO: CommentTemplate could be used to replicate the theme-based CommentView.cshtml rendering]
+    [Parameter] public RenderFragment<Comment>? CommentTemplate { get; set; }
+
+    /// <summary>
+    /// Content to render before the nested sub-comments section.
+    /// Replaces the phBeforeSubComments PlaceHolder.
+    /// </summary>
+    [Parameter] public RenderFragment? BeforeSubCommentsContent { get; set; }
+
+    /// <summary>
+    /// Content to render after the nested sub-comments section.
+    /// Replaces the phAfterSubComments PlaceHolder.
+    /// </summary>
+    [Parameter] public RenderFragment? AfterSubCommentsContent { get; set; }
+
+    /// <summary>
+    /// Callback to retrieve sub-comments for a given parent comment.
+    /// </summary>
+    // [PORT-TODO: Wire up GetSubComments to the actual comment hierarchy from BlogEngine.Core]
+    [Parameter] public Func<Comment, IEnumerable<Comment>>? GetSubCommentsFunc { get; set; }
+
+    private IEnumerable<Comment> GetSubComments(Comment parent)
+    {
+        if (GetSubCommentsFunc != null)
+        {
+            return GetSubCommentsFunc(parent);
+        }
+        return Enumerable.Empty<Comment>();
+    }
+}
